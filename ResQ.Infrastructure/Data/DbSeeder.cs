@@ -47,6 +47,31 @@ public static class DbSeeder
         // 3) Demo citizen with ready reports (for showing the site on a new computer).
         //    Only when Seed:DemoPassword is set in User Secrets, and only once.
         await SeedDemoAsync(db, userManager, logger, config["Seed:DemoPassword"]);
+
+        // 4) Optional, for one run only: Seed:ResetPasswords=true makes the existing accounts use the
+        //    passwords from User Secrets again (handy when moving to the class computer). Off by default.
+        if (config.GetValue<bool>("Seed:ResetPasswords"))
+        {
+            await ResetPasswordAsync(userManager, logger, "admin@resq.local", config["Seed:AdminPassword"]);
+            await ResetPasswordAsync(userManager, logger, "team@resq.local", config["Seed:TeamPassword"]);
+            await ResetPasswordAsync(userManager, logger, "demo@resq.local", config["Seed:DemoPassword"]);
+        }
+    }
+
+    private static async Task ResetPasswordAsync(UserManager<ApplicationUser> userManager, ILogger logger, string email, string? password)
+    {
+        var user = await userManager.FindByEmailAsync(email);
+        if (user is null || string.IsNullOrWhiteSpace(password)) return;
+        // Check the new password first, so the account never ends up without a password.
+        foreach (var v in userManager.PasswordValidators)
+        {
+            var check = await v.ValidateAsync(userManager, user, password);
+            if (!check.Succeeded) { logger.LogWarning("New password for {Email} is too weak.", email); return; }
+        }
+        await userManager.RemovePasswordAsync(user);
+        var result = await userManager.AddPasswordAsync(user, password);
+        if (result.Succeeded) logger.LogInformation("Password reset for {Email}.", email);
+        else logger.LogWarning("Could not reset {Email}: {Errors}", email, string.Join(", ", result.Errors.Select(e => e.Description)));
     }
 
     // demo@resq.local gets 3 reports: one closed (with before/after photos), one in progress, one new.

@@ -54,7 +54,7 @@ public static class DependencyInjection
         services.AddHttpClient<ResQ.Infrastructure.Ai.GeminiClient>(client =>
         {
             client.BaseAddress = new Uri(configuration["Ai:BaseUrl"] ?? "https://generativelanguage.googleapis.com/");
-            client.Timeout = TimeSpan.FromSeconds(configuration.GetValue("Ai:TimeoutSeconds", 25));
+            client.Timeout = TimeSpan.FromSeconds(60); // each call sets its own shorter limit (GeminiClient)
         });
         services.AddScoped<IAiService, ResQ.Infrastructure.Ai.AiService>();
 

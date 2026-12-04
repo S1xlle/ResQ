@@ -29,3 +29,9 @@ public record FullAnalysisResult(
 // One saved analysis (AIAnalyses table).
 public record AiAnalysisResponse(int Id, int IncidentId, string? SuggestedCategory, string? SuggestedPriority,
     decimal? ConfidenceScore, string? Summary, string? DepartmentRecommendation, DateTime CreatedAt);
+
+// POST /api/ai/photo ("Snap to report"): the AI looks at a photo and fills the report form.
+// Available = false when the AI could not answer -> the citizen fills the form by hand.
+// IsIncident = false when the photo does not show a problem.
+public record PhotoAnalysisResult(bool Available, bool IsIncident, string? Title, string? Description,
+    string? Category, string? Priority, string? SafetyTip, decimal Confidence);

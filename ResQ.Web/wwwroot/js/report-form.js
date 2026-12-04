@@ -164,6 +164,53 @@
         if (f) preview.src = URL.createObjectURL(f);
     });
 
+    // ---- "Snap to report": the AI looks at the photo and fills the form ----
+    // Two cases: the AI fills it (the citizen can still change anything), or it can't, and the citizen fills it by hand.
+    const snapFile = document.getElementById('snap-file');
+    if (snapFile) snapFile.addEventListener('change', async () => {
+        const f = snapFile.files[0], box = document.getElementById('snap-status');
+        if (!f) return;
+        // The same photo is attached to the report (step 3), so the citizen doesn't choose it twice.
+        if (photo) { try { const dt = new DataTransfer(); dt.items.add(f); photo.files = dt.files; photo.dispatchEvent(new Event('change')); } catch { } }
+        const url = URL.createObjectURL(f);
+        const manual = msg => box.innerHTML = `<div class="snap-res warn"><img src="${url}" alt="" /><div><b><i class="bi bi-pencil-square"></i> ${resq.t('Fill it yourself')}</b><span>${resq.t(msg)}</span></div></div>`;
+        if (f.size > 5 * 1024 * 1024) { box.innerHTML = `<div class="text-danger small mt-2">${resq.t('The photo must be 5 MB or less.')}</div>`; return; }
+        box.innerHTML = `<div class="snap-scan"><img src="${url}" alt="" /><span class="snap-line"></span><b><i class="bi bi-stars"></i> ${resq.t('The AI is looking at your photo…')}</b></div>`;
+        snapFile.disabled = true;
+        let d = null;
+        try {
+            // Send a smaller copy (max 1024 px) so the AI answers faster. The full photo stays attached to the report.
+            let small = f;
+            try {
+                const bmp = await createImageBitmap(f), k = Math.min(1, 1024 / Math.max(bmp.width, bmp.height));
+                const cv = document.createElement('canvas'); cv.width = Math.round(bmp.width * k); cv.height = Math.round(bmp.height * k);
+                cv.getContext('2d').drawImage(bmp, 0, 0, cv.width, cv.height);
+                const blob = await new Promise(r => cv.toBlob(r, 'image/jpeg', 0.82));
+                if (blob) small = new File([blob], 'photo.jpg', { type: 'image/jpeg' });
+            } catch { }
+            const fd = new FormData(); fd.append('file', small);
+            const r = await fetch('/Reports/Snap', { method: 'POST', headers: { 'RequestVerificationToken': window.resq.antiforgery }, body: fd });
+            d = r.ok ? await r.json() : null;
+            if (!r.ok) { const e = await r.json().catch(() => ({})); snapFile.disabled = false; return manual(e.message || 'The AI could not read the photo now.'); }
+        } catch { snapFile.disabled = false; return manual('The AI could not read the photo now.'); }
+        snapFile.disabled = false;
+        if (!d || !d.available) return manual('The AI could not read the photo now.');
+        if (!d.isIncident) return manual('We could not see a problem in this photo.');
+
+        // Type the answer into the form, letter by letter.
+        const type = async (el, text) => { el.value = ''; for (const ch of text) { el.value += ch; await new Promise(r => setTimeout(r, 12)); } };
+        await type(document.getElementById('Title'), d.title || '');
+        await type(document.getElementById('Description'), d.description || '');
+        const option = [...select.options].find(o => o.dataset.en === d.category);
+        if (option) { select.value = option.value; window.resqPick(option.value); }
+        const pr = { Critical: 'pr-critical', High: 'pr-high', Medium: 'pr-medium', Low: 'pr-low' }[d.priority] || '';
+        box.innerHTML = `<div class="snap-res"><img src="${url}" alt="" /><div>
+            <b><i class="bi bi-check-circle-fill"></i> ${resq.t('Filled by AI')} · ${Math.round((d.confidence || 0) * 100)}% ${resq.t('confidence')}</b>
+            <span>${d.category ? resq.t('Type') + ': <b>' + esc(resq.t(d.category)) + '</b>' : ''} ${d.priority ? ' · ' + resq.t('Danger level') + ': <span class="badge pr ' + pr + '">' + esc(resq.t(d.priority)) + '</span>' : ''}</span>
+            <span class="text-muted">${resq.t('Check it. You can change anything.')}</span></div></div>
+            ${d.safetyTip ? `<div class="snap-tip"><i class="bi bi-shield-fill-exclamation"></i> <span><b>${resq.t('Stay safe')}:</b> ${esc(d.safetyTip)}</span></div>` : ''}`;
+    });
+
     // After a server error, open the step that has it.
     const bad = wizard.querySelector('.field-validation-error');
     show(bad ? +bad.closest('.wiz-step').dataset.step : 1);

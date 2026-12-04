@@ -27,13 +27,27 @@ public class GeminiClient
     public async Task<JsonElement?> AskJsonAsync(string prompt, CancellationToken ct = default)
     {
         if (DateTime.UtcNow < _pausedUntil) return null; // AI recently down -> fallback at once
-        var answer = await CallAsync(prompt, ct);
+        var answer = await CallAsync(new object[] { new { text = prompt } }, _config.GetValue("Ai:TimeoutSeconds", 25), ct);
         if (answer is null) _pausedUntil = DateTime.UtcNow.AddSeconds(_config.GetValue("Ai:PauseSecondsAfterFailure", 60));
         return answer;
     }
 
-    private async Task<JsonElement?> CallAsync(string prompt, CancellationToken ct)
+    // Same, but the AI also looks at a photo ("Snap to report").
+    public async Task<JsonElement?> AskJsonWithImageAsync(string prompt, byte[] image, string mimeType, CancellationToken ct = default)
     {
+        if (DateTime.UtcNow < _pausedUntil) return null;
+        var answer = await CallAsync(new object[] { new { inline_data = new { mime_type = mimeType, data = Convert.ToBase64String(image) } }, new { text = prompt } }, _config.GetValue("Ai:PhotoTimeoutSeconds", 40), ct, tryBackupOnTimeout: true);
+        // A photo that fails (blurry, not a real image, too slow) does not pause the AI for everyone else.
+        return answer;
+    }
+
+    // timeoutSeconds = total limit. tryBackupOnTimeout (photos): if the main model is too slow,
+    // give the lighter backup model a chance instead of giving up.
+    private async Task<JsonElement?> CallAsync(object[] parts, int timeoutSeconds, CancellationToken outer, bool tryBackupOnTimeout = false)
+    {
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(outer);
+        limit.CancelAfter(TimeSpan.FromSeconds(timeoutSeconds));
+        var ct = limit.Token;
         var key = _config["Ai:ApiKey"];
         if (string.IsNullOrWhiteSpace(key))
         {
@@ -45,7 +59,7 @@ public class GeminiClient
         var backupModel = _config["Ai:BackupModel"] ?? mainModel; // used when the main model is busy
         var body = new
         {
-            contents = new[] { new { parts = new[] { new { text = prompt } } } },
+            contents = new[] { new { parts } },
             generationConfig = new { responseMimeType = "application/json", temperature = 0.1 }
         };
 
@@ -53,6 +67,9 @@ public class GeminiClient
         for (var attempt = 1; attempt <= 2; attempt++)
         {
             var model = attempt == 1 ? mainModel : backupModel;
+            // Photos: the main model gets 60% of the time, so the backup still has time to answer.
+            using var attemptLimit = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            if (tryBackupOnTimeout && attempt == 1) attemptLimit.CancelAfter(TimeSpan.FromSeconds(timeoutSeconds * 0.6));
             try
             {
                 using var request = new HttpRequestMessage(HttpMethod.Post, $"v1beta/models/{model}:generateContent")
@@ -61,7 +78,7 @@ public class GeminiClient
                 };
                 request.Headers.Add("x-goog-api-key", key);
 
-                using var response = await _http.SendAsync(request, ct);
+                using var response = await _http.SendAsync(request, attemptLimit.Token);
                 if (!response.IsSuccessStatusCode)
                 {
                     _logger.LogWarning("AI request failed with status {Status} (attempt {Attempt}).", (int)response.StatusCode, attempt);
@@ -82,7 +99,8 @@ public class GeminiClient
             {
                 _logger.LogWarning("AI request error ({Type}) on attempt {Attempt}.", ex.GetType().Name, attempt);
                 // A timeout means the AI is too slow right now – don't make the user wait twice.
-                if (attempt == 2 || ex is TaskCanceledException || ct.IsCancellationRequested) return null;
+                if (attempt == 2 || ct.IsCancellationRequested) return null;
+                if (ex is TaskCanceledException && !tryBackupOnTimeout) return null;
             }
         }
         return null;

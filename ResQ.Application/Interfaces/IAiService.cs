@@ -16,6 +16,9 @@ public interface IAiService
     Task<ServiceResult<FullAnalysisResult>> AnalyzeIncidentAsync(int incidentId);
     Task<IList<AiAnalysisResponse>> GetAnalysesAsync(int incidentId);
     Task SaveClassificationAsync(int incidentId, ClassificationResult result);
+
+    // "Snap to report": reads one photo and suggests the title, description, type and priority.
+    Task<PhotoAnalysisResult> AnalyzePhotoAsync(byte[] image, string mimeType, bool arabic);
 }
 
 // Incidents waiting for automatic AI analysis (runs in the background after submission).

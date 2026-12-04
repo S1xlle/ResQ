@@ -149,6 +149,17 @@ public class ReportsController : Controller
         return r.Ok ? Json(r.Data) : BadRequest(new { message = r.Error });
     }
 
+    // "Snap to report" (JavaScript): the AI reads the photo and suggests what to write.
+    [HttpPost]
+    [RequestSizeLimit(6 * 1024 * 1024)]
+    public async Task<IActionResult> Snap(IFormFile? file)
+    {
+        if (file is null) return BadRequest(new { message = "Choose a photo." });
+        var lang = System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "ar" ? "ar" : "en";
+        var r = await _api.PostFileAsync<PhotoAnalysisResult>("api/ai/photo?lang=" + lang, file);
+        return r.Ok ? Json(r.Data) : StatusCode(r.Status == 0 ? 400 : r.Status, new { message = r.Error });
+    }
+
     // Live tracking data (JavaScript).
     [HttpGet]
     public async Task<IActionResult> Tracking(int id)

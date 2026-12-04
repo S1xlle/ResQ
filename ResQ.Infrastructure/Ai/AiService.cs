@@ -230,4 +230,38 @@ public class AiService : IAiService
     }
 
     private static string Cut(string s, int max) => s.Length <= max ? s : s[..max];
+
+    // "Snap to report": the AI looks at the photo and fills the form. Nothing is saved here;
+    // the citizen checks and changes the answer before sending. If the AI is down, Available = false.
+    public async Task<PhotoAnalysisResult> AnalyzePhotoAsync(byte[] image, string mimeType, bool arabic)
+    {
+        var none = new PhotoAnalysisResult(false, false, null, null, null, null, null, 0);
+        var categories = await CategoryNamesAsync();
+        var language = arabic ? "Arabic" : "English";
+        var prompt = $$"""
+            You help a citizen report a community problem to a city emergency platform, from one photo.
+            Look at the photo. Is there a real community problem in it (road damage, fire, smoke, flooding, broken cable,
+            damaged building, garbage, danger to people...)? If the photo shows no problem (a selfie, a document, a normal street), set isIncident to false.
+            Choose the category ONLY from this list: {{string.Join(", ", categories)}}.
+            Priority is one of: Low, Medium, High, Critical (Critical = danger to life now, like fire or a live cable).
+            Write "title", "description" and "safetyTip" in {{language}}. Describe only what you see; do not invent places or names.
+            Reply with JSON only:
+            {"isIncident":true,"title":"<max 8 words>","description":"<2 short sentences>","category":"<one of the list>","priority":"<Low|Medium|High|Critical>","safetyTip":"<one short sentence for the citizen>","confidence":<0 to 1>}
+            """;
+        var json = await _ai.AskJsonWithImageAsync(prompt, image, mimeType);
+        if (json is not { ValueKind: JsonValueKind.Object } o) return none;
+
+        string? Text(string name, int max)
+        {
+            if (!o.TryGetProperty(name, out var v) || v.ValueKind != JsonValueKind.String) return null;
+            var t = v.GetString()!.Trim();
+            return t.Length == 0 ? null : t.Length > max ? t[..max] : t;
+        }
+        var isIncident = o.TryGetProperty("isIncident", out var inc) && inc.ValueKind == JsonValueKind.True;
+        // Never trust the AI blindly: the category and priority must be real values.
+        var category = categories.FirstOrDefault(c => c.Equals(Text("category", 80), StringComparison.OrdinalIgnoreCase));
+        var priority = new[] { "Low", "Medium", "High", "Critical" }.FirstOrDefault(p => p.Equals(Text("priority", 20), StringComparison.OrdinalIgnoreCase));
+        var confidence = o.TryGetProperty("confidence", out var c) && c.TryGetDecimal(out var d) ? Math.Clamp(d, 0, 1) : 0.5m;
+        return new PhotoAnalysisResult(true, isIncident, Text("title", 150), Text("description", 1000), category, priority, Text("safetyTip", 300), confidence);
+    }
 }

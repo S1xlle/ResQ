@@ -39,6 +39,23 @@ public class AiController : ControllerBase
         return Ok(result);
     }
 
+    // POST /api/ai/photo?lang=ar – "Snap to report": the AI reads the photo and fills the form.
+    // The photo is only looked at, not saved (the citizen attaches it again when sending the report).
+    [HttpPost("photo")]
+    [RequestSizeLimit(6 * 1024 * 1024)]
+    public async Task<IActionResult> Photo(IFormFile? file, [FromQuery] string? lang)
+    {
+        var types = new Dictionary<string, string> { [".jpg"] = "image/jpeg", [".jpeg"] = "image/jpeg", [".png"] = "image/png", [".webp"] = "image/webp" };
+        if (file is null || file.Length == 0) return BadRequest(new { message = "Choose a photo." });
+        if (file.Length > 5 * 1024 * 1024) return BadRequest(new { message = "The photo must be 5 MB or less." });
+        if (!types.TryGetValue(Path.GetExtension(file.FileName).ToLowerInvariant(), out var mime))
+            return BadRequest(new { message = "Only jpg, png or webp photos are allowed." });
+
+        using var ms = new MemoryStream();
+        await file.CopyToAsync(ms);
+        return Ok(await _ai.AnalyzePhotoAsync(ms.ToArray(), mime, lang == "ar"));
+    }
+
     // POST /api/ai/prioritize – Low / Medium / High / Critical + explanation.
     [HttpPost("prioritize")]
     [Authorize(Roles = Roles.Admin)]

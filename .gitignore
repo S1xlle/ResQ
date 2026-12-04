@@ -431,3 +431,6 @@ ResQ.API/wwwroot/uploads/
 *.slnLaunch.user
 *.user
 
+
+# IIS deploy log
+Deploy_IIS.log

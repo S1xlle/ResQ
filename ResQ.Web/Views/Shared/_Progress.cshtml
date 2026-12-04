@@ -1,0 +1,13 @@
+@model string
+@{ var step = Ui.Step(Model); }
+@if (step == 0)
+{
+    <div class="small text-muted"><i class="bi bi-x-circle"></i> @L[Model]</div>
+}
+else
+{
+    <div class="prog @(step >= 5 ? "done" : "")">
+        @for (var k = 1; k <= 6; k++) { <i class="@(k <= step ? "on" : "")"></i> }
+    </div>
+    <div class="prog-label"><span>@L[$"Step {step} of 6"]</span><span>@L[Model]</span></div>
+}

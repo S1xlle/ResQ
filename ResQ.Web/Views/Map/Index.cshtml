@@ -1,0 +1,26 @@
+@model List<CategoryResponse>
+@{ ViewData["Title"] = "Incidents map"; }
+@section Head { <partial name="_Leaflet" /> }
+<div class="dh d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+    <h3 class="mb-0">@L["Incidents map"]</h3>
+    <div class="d-flex flex-wrap gap-2">
+        <select id="f-category" class="form-select form-select-sm" style="width:auto">
+            <option value="">@L["All categories"]</option>
+            @foreach (var c in Model) { <option value="@c.Id">@L[c.Name]</option> }
+        </select>
+        <select id="f-priority" class="form-select form-select-sm" style="width:auto">
+            <option value="">@L["All priorities"]</option>
+            @foreach (var p in Ui.Priorities) { <option value="@p.Id">@L[p.Name]</option> }
+        </select>
+        <select id="f-status" class="form-select form-select-sm" style="width:auto">
+            <option value="">@L["All statuses"]</option>
+            @foreach (var s in Ui.Statuses) { <option value="@s.Id">@L[s.Name]</option> }
+        </select>
+    </div>
+</div>
+<div class="card p-2"><div id="incident-map" class="map-box tall"></div></div>
+<div id="legend" class="mt-2 small"></div>
+@section Scripts {
+<script>window.resqMap = { detailsUrl: '@(User.IsInRole("Admin") ? Url.Action("Review", "Admin") : User.IsInRole("ResponseTeam") ? "" : Url.Action("Details", "Reports"))' };</script>
+<script src="~/js/incident-map.js" asp-append-version="true"></script>
+}

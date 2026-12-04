@@ -1,0 +1,119 @@
+@model AdminIncidentsVm
+@{ ViewData["Title"] = "Incidents"; var q = Model.Query; var r = Model.Result; }
+@{
+    string Name(int id, (int Id, string Name)[] all) => all.FirstOrDefault(x => x.Id == id).Name ?? id.ToString();
+    var showing = new List<string>();
+    if (q.Overdue == true) showing.Add(L["Late (response time passed)"]);
+    if (q.StatusIds.Count > 0) showing.Add(L["Status"] + ": " + string.Join(" + ", q.StatusIds.Select(i => L[Name(i, Ui.Statuses)])));
+    if (q.PriorityIds.Count > 0) showing.Add(L["Priority"] + ": " + string.Join(" + ", q.PriorityIds.Select(i => L[Name(i, Ui.Priorities)])));
+    var extra = (q.Overdue == true ? "&overdue=true" : "") + string.Concat(q.StatusIds.Select(i => "&statusIds=" + i)) + string.Concat(q.PriorityIds.Select(i => "&priorityIds=" + i));
+
+    // Quick filters (one click). The one that matches the page now is highlighted.
+    var here = Context.Request.QueryString.Value ?? "";
+    var plain = string.IsNullOrEmpty(q.Search) && q.CategoryId is null && q.PriorityId is null && q.StatusId is null && q.From is null && q.To is null;
+    var chips = new (string Label, string Icon, string Query, string Kind)[]
+    {
+        ("All", "bi-collection", "", ""),
+        ("New", "bi-inbox-fill", "?statusIds=1", ""),
+        ("In progress", "bi-tools", "?statusIds=5&statusIds=6", ""),
+        ("Urgent", "bi-exclamation-triangle-fill", "?priorityIds=3&priorityIds=4", "hot"),
+        ("Late", "bi-alarm-fill", "?overdue=true", "alarm"),
+        ("Done", "bi-check2-circle", "?statusIds=7&statusIds=8", "ok")
+    };
+    bool On(string chip) => plain && (chip == "" ? here == "" : here.StartsWith(chip, StringComparison.OrdinalIgnoreCase));
+    string PrColor(string? p) => p switch { "Critical" => "#DC2626", "High" => "#EF7D0B", "Medium" => "#F4CA5C", "Low" => "#C9B79F", _ => "#D6D3D1" };
+}
+
+<section class="cc inc-head mb-4">
+    <div class="cc-head">
+        <div>
+            <span class="cc-live"><span></span> @L["LIVE"]</span>
+            <h3 class="cc-title">@L["Incidents"]</h3>
+            <p class="cc-sub">@L["Every report in the city, in one place."]</p>
+        </div>
+        @if (r is not null) { <div class="inc-count"><b data-count="@r.TotalCount">@r.TotalCount</b><span>@L["incidents"]</span></div> }
+    </div>
+    <div class="inc-chips">
+        @foreach (var c in chips)
+        {
+            <a class="inc-chip @c.Kind @(On(c.Query) ? "active" : "")" href="/Admin/Incidents@(c.Query)"><i class="bi @c.Icon"></i> @L[c.Label]</a>
+        }
+    </div>
+</section>
+
+<form method="get" class="inc-filter mb-3">
+    <div class="inc-search"><i class="bi bi-search"></i><input name="Search" value="@q.Search" placeholder="@L["Word or reference"]" aria-label="@L["Search"]" /></div>
+    <select name="CategoryId" class="inc-sel" aria-label="@L["Category"]"><option value="">@L["Category"]: @L["All"]</option>
+        @foreach (var c in Model.Categories) { <option value="@c.Id" selected="@(q.CategoryId == c.Id)">@L[c.Name]</option> }
+    </select>
+    <select name="PriorityId" class="inc-sel" aria-label="@L["Priority"]"><option value="">@L["Priority"]: @L["All"]</option>
+        @foreach (var p in Ui.Priorities) { <option value="@p.Id" selected="@(q.PriorityId == p.Id)">@L[p.Name]</option> }
+    </select>
+    <select name="StatusId" class="inc-sel" aria-label="@L["Status"]"><option value="">@L["Status"]: @L["All"]</option>
+        @foreach (var s in Ui.Statuses) { <option value="@s.Id" selected="@(q.StatusId == s.Id)">@L[s.Name]</option> }
+    </select>
+    <label class="inc-date"><span>@L["From"]</span><input type="date" name="From" value="@q.From?.ToString("yyyy-MM-dd")" /></label>
+    <label class="inc-date"><span>@L["To"]</span><input type="date" name="To" value="@q.To?.ToString("yyyy-MM-dd")" /></label>
+    <button class="inc-go" type="submit"><i class="bi bi-funnel-fill"></i> @L["Filter"]</button>
+</form>
+
+@if (showing.Count > 0)
+{
+    <div class="inc-showing mb-3">
+        <span><i class="bi bi-funnel"></i> @L["Showing:"] <b>@string.Join(" · ", showing)</b></span>
+        <a asp-action="Incidents"><i class="bi bi-x-lg"></i> @L["Clear"]</a>
+    </div>
+}
+
+@if (r is not null)
+{
+    @if (r.Items.Count == 0)
+    {
+        <div class="rp-card text-center py-5"><i class="bi bi-search" style="font-size:2.4rem;color:#C9B79F"></i><h5 class="mt-2">@L["No incidents match these filters."]</h5></div>
+    }
+    <div class="inc-list">
+        @foreach (var i in r.Items)
+        {
+            var (icon, color) = Ui.CategoryIcon(i.CategoryId);
+            <a class="inc-card" href="@Url.Action("Review", new { id = i.Id })" style="--pc:@PrColor(i.PriorityName); --cc:@color">
+                <span class="inc-ico"><i class="bi @icon"></i></span>
+                <span class="inc-main">
+                    <span class="inc-top">
+                        <b class="inc-title">@i.Title</b>
+                        <span class="inc-ref">@i.ReferenceNumber</span>
+                    </span>
+                    <span class="inc-meta">
+                        <span><i class="bi bi-tag"></i> @L[i.CategoryName]</span>
+                        @if (!string.IsNullOrWhiteSpace(i.Address)) { <span><i class="bi bi-geo-alt"></i> @i.Address.Split(',')[0]</span> }
+                        <span><i class="bi bi-person"></i> @i.ReportedBy</span>
+                        <span title="@Ui.Local(i.CreatedAt)"><i class="bi bi-clock"></i> @Ui.Ago(i.CreatedAt)</span>
+                        @if (i.ConfirmCount > 0) { <span class="inc-me"><i class="bi bi-people-fill"></i> @i.ConfirmCount</span> }
+                    </span>
+                    <span class="inc-tags">
+                        <span class="badge @Ui.PriorityClass(i.PriorityName)">@L[i.PriorityName ?? "No priority"]</span>
+                        <span class="badge @Ui.StatusClass(i.StatusName)">@L[i.StatusName]</span>
+                        <partial name="_Sla" model="new SlaVm(i.DueAt, i.RespondedAt, i.StatusName, i.EscalationLevel)" />
+                    </span>
+                </span>
+                <span class="inc-go-btn">@L["Review"] <i class="bi bi-arrow-right-short"></i></span>
+            </a>
+        }
+    </div>
+
+    @if (r.TotalPages > 1 || r.TotalCount > 0)
+    {
+        string PageLink(int p) => Url.Action("Incidents", new { q.Search, q.CategoryId, q.PriorityId, q.StatusId, From = q.From?.ToString("yyyy-MM-dd"), To = q.To?.ToString("yyyy-MM-dd"), Page = p, q.PageSize })! + extra;
+        var pages = Math.Max(1, r.TotalPages);
+        <div class="inc-pager">
+            <span class="inc-pager-info">@L[$"{r.TotalCount} incident(s) · page {r.Page} of {pages}"]</span>
+            <nav class="inc-pages" aria-label="@L["Pages"]">
+                <a class="@(r.Page <= 1 ? "off" : "")" href="@PageLink(r.Page - 1)" aria-label="@L["Previous"]"><i class="bi bi-chevron-left"></i></a>
+                @for (var p = Math.Max(1, r.Page - 2); p <= Math.Min(pages, r.Page + 2); p++)
+                {
+                    <a class="@(p == r.Page ? "on" : "")" href="@PageLink(p)">@p</a>
+                }
+                <a class="@(r.Page >= pages ? "off" : "")" href="@PageLink(r.Page + 1)" aria-label="@L["Next"]"><i class="bi bi-chevron-right"></i></a>
+            </nav>
+        </div>
+    }
+}

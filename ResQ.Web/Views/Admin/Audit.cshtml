@@ -1,0 +1,22 @@
+@model ResQ.Application.Common.PagedResult<AuditLogResponse>?
+@{ ViewData["Title"] = "Audit logs"; }
+<partial name="_PageHead" model='new PageHeadVm("Audit logs", "Who did what, and when.", "bi-shield-lock")' />
+@if (Model is not null)
+{
+    <div class="card"><div class="table-responsive"><table class="table table-sm mb-0">
+        <thead><tr><th>@L["When"]</th><th>@L["Who"]</th><th>@L["Action"]</th><th>@L["Item"]</th></tr></thead>
+        <tbody>
+        @foreach (var a in Model.Items)
+        {
+            <tr><td class="small text-muted">@Ui.Local(a.CreatedAt)</td><td>@(a.UserName ?? L["System"])</td><td>@L[a.Action]</td><td class="small">@L[a.EntityName] #@a.EntityId</td></tr>
+        }
+        </tbody>
+    </table></div></div>
+    <div class="d-flex justify-content-between align-items-center mt-3">
+        <span class="text-muted small">@L[$"{Model.TotalCount} entries · page {Model.Page} of {Math.Max(1, Model.TotalPages)}"]</span>
+        <div>
+            <a class="btn btn-sm btn-outline-secondary @(Model.Page <= 1 ? "disabled" : "")" asp-action="Audit" asp-route-page="@(Model.Page - 1)">@L["Previous"]</a>
+            <a class="btn btn-sm btn-outline-secondary @(Model.Page >= Model.TotalPages ? "disabled" : "")" asp-action="Audit" asp-route-page="@(Model.Page + 1)">@L["Next"]</a>
+        </div>
+    </div>
+}

@@ -1,0 +1,75 @@
+@model AssignmentVm
+@{ var a = Model.Assignment; var i = Model.Incident; ViewData["Title"] = a.ReferenceNumber; }
+@section Head { <partial name="_Leaflet" /> }
+<a asp-action="Index" class="small text-decoration-none"><i class="bi bi-arrow-left"></i> @L["My assignments"]</a>
+<div class="dh d-flex justify-content-between align-items-start flex-wrap gap-2 mb-4">
+    <div>
+        <h3 class="mb-0">@a.IncidentTitle</h3>
+        <div class="text-muted">@a.ReferenceNumber · @L[a.CategoryName] · @L["Team"] @a.TeamName</div>
+    </div>
+    <div>
+        <span class="badge fs-6 @(a.Status == "Completed" ? "bg-success" : "bg-warning text-dark")">@L[a.Status]</span>
+        <span class="badge fs-6 @Ui.StatusClass(a.IncidentStatus)">@L[a.IncidentStatus]</span>
+        @if (i is not null) { <div class="mt-2"><partial name="_Sla" model="new SlaVm(i.DueAt, i.RespondedAt, i.StatusName)" /></div> }
+    </div>
+</div>
+<div class="card p-3 mb-4"><partial name="_Progress" model="a.IncidentStatus" /></div>
+<div class="row g-4">
+    <div class="col-lg-7">
+        <div class="card mb-4"><div class="card-body">
+            <p>@(i?.Description)</p>
+            <div class="small text-muted"><i class="bi bi-geo-alt"></i> @(a.Address ?? "") (@a.Latitude, @a.Longitude)
+                · <a href="https://www.openstreetmap.org/?mlat=@a.Latitude&mlon=@a.Longitude#map=18/@a.Latitude/@a.Longitude" target="_blank" rel="noopener">@L["Open in OpenStreetMap"]</a></div>
+        </div></div>
+        <div class="card mb-4"><div class="card-header">@L["Photos"]</div><div class="card-body">
+            <partial name="_Photos" model="new PhotosVm(Model.Images, Model.ApiBase)" />
+            @if (a.Status != "Completed")
+            {
+                <form asp-action="Photo" asp-route-id="@a.Id" method="post" enctype="multipart/form-data" class="d-flex gap-2 mt-3">
+                    <input type="file" name="photo" class="form-control form-control-sm" accept=".jpg,.jpeg,.png,.webp" />
+                    <button class="btn btn-sm btn-outline-danger" type="submit">@L["Upload progress / completion photo"]</button>
+                </form>
+            }
+        </div></div>
+        <div id="detail-map" class="map-box" style="height:260px" data-lat="@a.Latitude" data-lng="@a.Longitude"></div>
+    </div>
+    <div class="col-lg-5">
+        @if (a.Status != "Completed")
+        {
+            <partial name="_Tracking" model="@(new TrackVm(a.IncidentId, Url.Action("Tracking", new { id = a.IncidentId })!, "On the way", true))" />
+        }
+        <div class="card mb-4"><div class="card-header">@L["Next step"]</div><div class="card-body">
+            @if (a.Status == "Assigned")
+            {
+                <p class="small">@L["Confirm that your team received this assignment."]</p>
+                <form asp-action="Acknowledge" asp-route-id="@a.Id" method="post"><button class="btn btn-danger btn-lg w-100" type="submit"><i class="bi bi-hand-thumbs-up"></i> @L["Acknowledge"]</button></form>
+            }
+            else if (a.Status is "Acknowledged" or "InProgress")
+            {
+                <form asp-action="Progress" asp-route-id="@a.Id" method="post" class="mb-3">
+                    <label class="form-label small">@L["Progress note"]</label>
+                    <textarea name="note" class="form-control form-control-sm mb-2" rows="2" required minlength="3" maxlength="500" placeholder="@L["e.g. Team arrived, closing the lane"]"></textarea>
+                    <button class="btn btn-danger w-100" type="submit">@L["Add progress"]</button>
+                </form>
+                @if (a.Status == "InProgress")
+                {
+                    <form asp-action="Complete" asp-route-id="@a.Id" method="post">
+                        <label class="form-label small">@L["Completion note"]</label>
+                        <textarea name="note" class="form-control form-control-sm mb-2" rows="2" required minlength="3" maxlength="500" placeholder="@L["e.g. Pothole filled"]"></textarea>
+                        <button class="btn btn-success btn-lg w-100" type="submit"><i class="bi bi-check2-all"></i> @L["Complete"]</button>
+                    </form>
+                }
+                else
+                {
+                    <p class="form-text mb-0">@L["Add a progress note to start the work. Then you can complete it."]</p>
+                }
+            }
+            else
+            {
+                <p class="text-success mb-0"><i class="bi bi-check2-circle"></i> @L["Completed. The admin will close the incident."]</p>
+            }
+        </div></div>
+        <div class="card"><div class="card-header">@L["History"]</div><div class="card-body"><partial name="_Timeline" model="Model.History" /></div></div>
+    </div>
+</div>
+@section Scripts { <script src="~/js/detail-map.js" asp-append-version="true"></script><script src="~/js/tracking.js" asp-append-version="true"></script> }

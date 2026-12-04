@@ -1,0 +1,79 @@
+@model List<IncidentResponse>
+@{
+    ViewData["Title"] = "My reports";
+    // Citizen dashboard (plan, day 15): the citizen's own numbers, worked out from their reports.
+    bool Solved(IncidentResponse i) => i.StatusId is 7 or 8;
+    bool Stopped(IncidentResponse i) => i.StatusId is 4 or 9;
+    var total = Model.Count;
+    var solved = Model.Count(Solved);
+    var working = Model.Count(i => i.StatusId is 5 or 6);
+    var waiting = Model.Count(i => !Solved(i) && !Stopped(i) && i.StatusId is not (5 or 6));
+    var metoo = Model.Sum(i => i.ConfirmCount);
+    var pct = total == 0 ? 0 : (int)Math.Round(solved * 100.0 / total);
+    var hours = Model.Where(i => Solved(i) && i.UpdatedAt is not null).Select(i => (i.UpdatedAt!.Value - i.CreatedAt).TotalHours).ToList();
+    var avg = hours.Count == 0 ? L["None"] : hours.Average() < 1 ? Math.Round(hours.Average() * 60) + " " + L["min"]
+            : hours.Average() < 48 ? Math.Round(hours.Average(), 1) + " " + L["h"] : Math.Round(hours.Average() / 24, 1) + " " + L["days"];
+    var name = (User.Identity?.Name ?? "").Split('@')[0];
+}
+
+<section class="cc my-dash mb-4">
+    <div class="cc-head">
+        <div>
+            <span class="cc-live"><span></span> @L["LIVE"]</span>
+            <h3 class="cc-title">@L["My reports"]</h3>
+            <p class="cc-sub">@L["Welcome back"], @name · @L["Follow every report until it is closed."]</p>
+        </div>
+        <a class="cc-map" asp-action="Create"><i class="bi bi-plus-circle-fill"></i> @L["Report an incident"]</a>
+    </div>
+    <div class="cc-grid">
+        <div class="cc-tile cc-main">
+            <span class="cc-label"><i class="bi bi-trophy-fill"></i> @L["Your impact"]</span>
+            <div class="cc-main-row">
+                <div class="cc-ring" style="--p:@pct"><span><b>@pct%</b><small>@L["solved"]</small></span></div>
+                <div><span class="cc-big" data-count="@total">@total</span><span class="cc-label">@L["Reports sent"]</span>
+                    <span class="cc-ok"><i class="bi bi-check2-circle"></i> @solved @L["Solved"]</span></div>
+            </div>
+        </div>
+        <div class="cc-tile"><span class="cc-label"><i class="bi bi-hourglass-split"></i> @L["Waiting"]</span><b class="cc-num" data-count="@waiting">@waiting</b></div>
+        <div class="cc-tile hot"><span class="cc-label"><i class="bi bi-tools"></i> @L["Being worked on"]</span><b class="cc-num" data-count="@working">@working</b></div>
+        <div class="cc-tile"><span class="cc-label"><i class="bi bi-people-fill"></i> @L["People who said Me too"]</span><b class="cc-num" data-count="@metoo">@metoo</b></div>
+        <div class="cc-tile"><span class="cc-label"><i class="bi bi-stopwatch-fill"></i> @L["Average time to solve"]</span><b class="cc-num">@avg</b></div>
+    </div>
+</section>
+
+@if (total == 0)
+{
+    <div class="card empty"><i class="bi bi-inbox"></i><h5 class="mt-2">@L["No reports yet"]</h5><p>@L["When you report a problem, it appears here."]</p></div>
+}
+else
+{
+    <div class="inc-chips my-chips mb-3" role="group" aria-label="@L["Filter"]">
+        <button type="button" class="inc-chip active" data-f="all"><i class="bi bi-collection"></i> @L["All"] (@total)</button>
+        <button type="button" class="inc-chip" data-f="open"><i class="bi bi-hourglass-split"></i> @L["Still open"] (@(total - solved))</button>
+        <button type="button" class="inc-chip ok" data-f="done"><i class="bi bi-check2-circle"></i> @L["Solved"] (@solved)</button>
+    </div>
+}
+<div class="row g-4" id="my-list">
+    @foreach (var i in Model)
+    {
+        <div class="col-md-6 col-lg-4" data-state="@(Solved(i) ? "done" : Stopped(i) ? "stop" : "open")">
+            <a class="card rep-card" asp-action="Details" asp-route-id="@i.Id">
+                <div class="rep-img" style="background-image:url('@Ui.CategoryImage(i.CategoryName)')"><span class="badge @Ui.StatusClass(i.StatusName)">@L[i.StatusName]</span></div>
+                <div class="card-body">
+                    <h5 class="mb-1">@i.Title</h5>
+                    <div class="small text-muted mb-3">@i.ReferenceNumber · @Ui.Local(i.CreatedAt)@if (i.ConfirmCount > 0) { <span> · <i class="bi bi-people-fill"></i> @i.ConfirmCount</span> }</div>
+                    <partial name="_Progress" model="i.StatusName" />
+                </div>
+            </a>
+        </div>
+    }
+</div>
+@section Scripts {
+<script>
+document.querySelectorAll('.my-chips [data-f]').forEach(b => b.addEventListener('click', () => {
+    document.querySelectorAll('.my-chips [data-f]').forEach(x => x.classList.toggle('active', x === b));
+    const f = b.dataset.f;
+    document.querySelectorAll('#my-list > [data-state]').forEach(c => c.hidden = !(f === 'all' || c.dataset.state === f));
+}));
+</script>
+}

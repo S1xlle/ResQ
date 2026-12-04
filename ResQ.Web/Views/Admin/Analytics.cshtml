@@ -1,0 +1,168 @@
+@using System.Text.Json
+@model ResQ.Application.DTOs.Reports.AnalyticsResponse?
+@{ ViewData["Title"] = "Reports"; }
+@if (Model is null)
+{
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+        <div><h3 class="page-title">@L["Reports"]</h3><p class="page-sub">@L["What is reported, where, and how fast it is solved."]</p></div>
+    </div>
+}
+else
+{
+    var total = Model.ResolvedCount + Model.UnresolvedCount;
+    var solvedPct = total == 0 ? 0 : (int)Math.Round(Model.ResolvedCount * 100.0 / total);
+    // This week vs last week (from the 14 daily points).
+    var d = Model.Daily.Select(x => x.Value).ToList();
+    var thisWeek = d.Skip(Math.Max(0, d.Count - 7)).Sum();
+    var lastWeek = d.Take(Math.Max(0, d.Count - 7)).TakeLast(7).Sum();
+    var change = lastWeek == 0 ? (thisWeek > 0 ? 100 : 0) : (int)Math.Round((thisWeek - lastWeek) * 100.0 / lastWeek);
+    var avg = Model.AverageResolutionHours is not { } h ? L["None"] : h < 1 ? Math.Round(h * 60) + " " + L["min"] : Math.Round(h, 1) + " " + L["h"];
+
+    // Priority: one split bar, most serious first.
+    var prColor = new Dictionary<string, string> { ["Critical"] = "#DC2626", ["High"] = "#EF7D0B", ["Medium"] = "#F4CA5C", ["Low"] = "#C9B79F" };
+    var prOrder = new List<string> { "Critical", "High", "Medium", "Low" };
+    var prs = Model.ByPriority.Where(p => p.Value > 0).OrderBy(p => prOrder.Contains(p.Label) ? prOrder.IndexOf(p.Label) : 9).ToList();
+    var prSum = Math.Max(1, prs.Sum(p => p.Value));
+    var cats = Model.ByCategory.Where(c => c.Value > 0).OrderByDescending(c => c.Value).ToList();
+    var catMax = Math.Max(1, cats.Select(c => c.Value).DefaultIfEmpty(0).Max());
+    var locs = Model.ByLocation.Where(c => c.Value > 0).OrderByDescending(c => c.Value).Take(6).ToList();
+    var locMax = Math.Max(1, locs.Select(c => c.Value).DefaultIfEmpty(0).Max());
+    var teamMax = Math.Max(1, Model.Teams.Select(t => t.Active + t.Completed).DefaultIfEmpty(0).Max());
+
+    <section class="cc rp-head mb-4">
+        <div class="cc-head">
+            <div>
+                <span class="cc-live"><span></span> @L["LIVE"]</span>
+                <h3 class="cc-title">@L["Reports"]</h3>
+                <p class="cc-sub">@L["What is reported, where, and how fast it is solved."]</p>
+            </div>
+            <a class="cc-map" asp-action="ExportCsv"><i class="bi bi-file-earmark-spreadsheet-fill"></i> @L["Export CSV"]</a>
+        </div>
+        <div class="rp-kpis">
+            <div class="cc-tile">
+                <span class="cc-label"><i class="bi bi-stack"></i> @L["Incidents"]</span>
+                <b class="cc-num" data-count="@total">@total</b>
+                <span class="rp-trend @(change > 0 ? "up" : change < 0 ? "down" : "")"><i class="bi @(change > 0 ? "bi-arrow-up-right" : change < 0 ? "bi-arrow-down-right" : "bi-dash")"></i> @Math.Abs(change)% @L["vs last week"]</span>
+            </div>
+            <div class="cc-tile">
+                <span class="cc-label"><i class="bi bi-check2-circle"></i> @L["Resolved"]</span>
+                <b class="cc-num" data-count="@Model.ResolvedCount">@Model.ResolvedCount</b>
+                <span class="rp-meter"><span style="width:@solvedPct%"></span></span>
+            </div>
+            <div class="cc-tile">
+                <span class="cc-label"><i class="bi bi-hourglass-split"></i> @L["Not resolved yet"]</span>
+                <b class="cc-num" data-count="@Model.UnresolvedCount">@Model.UnresolvedCount</b>
+                <span class="rp-meter warn"><span style="width:@(100 - solvedPct)%"></span></span>
+            </div>
+            <div class="cc-tile hot">
+                <span class="cc-label"><i class="bi bi-stopwatch-fill"></i> @L["Average resolution time"]</span>
+                <b class="cc-num">@avg</b>
+                <span class="rp-note">@L["from report to closed"]</span>
+            </div>
+        </div>
+    </section>
+
+    <div class="row g-4">
+        <div class="col-lg-8">
+            <div class="rp-card">
+                <div class="rp-card-head">
+                    <span class="rp-title"><span class="rp-ico" style="--c:#EF7D0B"><i class="bi bi-graph-up-arrow"></i></span>@L["Incidents over time"]</span>
+                    <div class="rp-switch" role="group" aria-label="@L["Incidents over time"]">
+                        <button type="button" class="active" data-period="daily">@L["Daily"]</button>
+                        <button type="button" data-period="weekly">@L["Weekly"]</button>
+                        <button type="button" data-period="monthly">@L["Monthly"]</button>
+                    </div>
+                </div>
+                <div class="rp-chart"><canvas id="c-time" role="img" aria-label="@L["Incidents over time"]"></canvas></div>
+            </div>
+        </div>
+        <div class="col-lg-4">
+            <div class="rp-card rp-center">
+                <div class="rp-card-head"><span class="rp-title"><span class="rp-ico" style="--c:#2E8B57"><i class="bi bi-pie-chart-fill"></i></span>@L["Resolved and unresolved"]</span></div>
+                <div class="rp-donut" style="--p:@solvedPct"><div><b><span data-count="@solvedPct">@solvedPct</span>%</b><span>@L["solved"]</span></div></div>
+                <div class="rp-legend">
+                    <span><i style="background:#2E8B57"></i> @L["Resolved"] <b>@Model.ResolvedCount</b></span>
+                    <span><i style="background:#EF7D0B"></i> @L["Not resolved yet"] <b>@Model.UnresolvedCount</b></span>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-6">
+            <div class="rp-card">
+                <div class="rp-card-head"><span class="rp-title"><span class="rp-ico" style="--c:#DC2626"><i class="bi bi-exclamation-diamond-fill"></i></span>@L["By priority"]</span></div>
+                <div class="rp-split">
+                    @foreach (var p in prs)
+                    {
+                        <span style="--w:@((p.Value * 100.0 / prSum).ToString(System.Globalization.CultureInfo.InvariantCulture))%; --c:@(prColor.GetValueOrDefault(p.Label, "#9CA3AF"))" title="@L[p.Label]: @p.Value"></span>
+                    }
+                </div>
+                <div class="rp-pr">
+                    @foreach (var p in prs)
+                    {
+                        <div class="rp-pr-item" style="--c:@(prColor.GetValueOrDefault(p.Label, "#9CA3AF"))"><i></i><span>@L[p.Label]</span><b>@p.Value</b><small>@(Math.Round(p.Value * 100.0 / prSum))%</small></div>
+                    }
+                    @if (prs.Count == 0) { <p class="text-muted small mb-0">@L["Not enough data yet."]</p> }
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-6">
+            <div class="rp-card">
+                <div class="rp-card-head"><span class="rp-title"><span class="rp-ico" style="--c:#3B4A9C"><i class="bi bi-grid-3x3-gap-fill"></i></span>@L["By category"]</span></div>
+                <div class="rp-bars">
+                    @foreach (var c in cats)
+                    {
+                        var (icon, color) = Ui.CategoryIcon(c.Label);
+                        <div class="rp-bar" style="--c:@color">
+                            <span class="lg-ico" style="--c:@color"><i class="bi @icon"></i></span>
+                            <span class="rp-bar-main"><span class="rp-bar-top"><span>@L[c.Label]</span><b>@c.Value</b></span><span class="rp-track"><span style="width:@(c.Value * 100 / catMax)%"></span></span></span>
+                        </div>
+                    }
+                    @if (cats.Count == 0) { <p class="text-muted small mb-0">@L["Not enough data yet."]</p> }
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-6">
+            <div class="rp-card">
+                <div class="rp-card-head"><span class="rp-title"><span class="rp-ico" style="--c:#E9A800"><i class="bi bi-geo-alt-fill"></i></span>@L["By location"]</span></div>
+                <ol class="rp-rank">
+                    @foreach (var (l, k) in locs.Select((l, k) => (l, k)))
+                    {
+                        <li class="r@(k + 1)">
+                            <span class="rp-medal">@(k + 1)</span>
+                            <span class="rp-bar-main"><span class="rp-bar-top"><span class="rp-place">@l.Label</span><b>@l.Value</b></span><span class="rp-track"><span style="width:@(l.Value * 100 / locMax)%"></span></span></span>
+                        </li>
+                    }
+                    @if (locs.Count == 0) { <li class="text-muted small">@L["Not enough data yet."]</li> }
+                </ol>
+            </div>
+        </div>
+        <div class="col-lg-6">
+            <div class="rp-card">
+                <div class="rp-card-head"><span class="rp-title"><span class="rp-ico" style="--c:#262F64"><i class="bi bi-people-fill"></i></span>@L["Team workload"]</span>
+                    <span class="rp-key"><span><i style="background:#EF7D0B"></i>@L["In progress now"]</span><span><i style="background:#2E8B57"></i>@L["Completed"]</span></span></div>
+                <div class="rp-bars">
+                    @foreach (var t in Model.Teams.OrderByDescending(t => t.Active + t.Completed))
+                    {
+                        <div class="rp-bar">
+                            <span class="feed-av rp-av">@Ui.Initials(t.TeamName)<span class="rp-dot @(t.IsAvailable ? "on" : "")"></span></span>
+                            <span class="rp-bar-main">
+                                <span class="rp-bar-top"><span>@t.TeamName</span><b>@(t.Active + t.Completed)</b></span>
+                                <span class="rp-track rp-stack"><span class="a" style="width:@((t.Active * 100.0 / teamMax).ToString(System.Globalization.CultureInfo.InvariantCulture))%"></span><span class="c" style="width:@((t.Completed * 100.0 / teamMax).ToString(System.Globalization.CultureInfo.InvariantCulture))%"></span></span>
+                            </span>
+                        </div>
+                    }
+                    @if (Model.Teams.Count == 0) { <p class="text-muted small mb-0">@L["No teams yet."]</p> }
+                </div>
+            </div>
+        </div>
+    </div>
+}
+@section Scripts {
+    @if (Model is not null)
+    {
+        <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+        <script type="application/json" id="chart-data">@Html.Raw(JsonSerializer.Serialize(Model, new JsonSerializerOptions(JsonSerializerDefaults.Web)))</script>
+        <script src="~/js/charts.js" asp-append-version="true"></script>
+    }
+}

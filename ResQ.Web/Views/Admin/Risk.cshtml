@@ -1,0 +1,68 @@
+@model RiskForecast?
+@{ ViewData["Title"] = "Risk forecast"; }
+@section Head { <partial name="_Leaflet" /> }
+<div class="banner" style="background-image:url('/images/hero.jpg')"><div>
+    <h3><i class="bi bi-radar"></i> @L["Risk forecast"]</h3>
+    <p>@L["Where the next problems will likely happen, learned from past reports. Send teams before people get hurt."]</p>
+</div></div>
+@if (Model is not null)
+{
+    <div class="row g-4">
+        <div class="col-lg-7">
+            <div class="card p-2"><div id="risk-map" class="risk-map"></div></div>
+            <p class="small text-muted mt-2 mb-0"><i class="bi bi-info-circle"></i> @L["How it works: the city is cut into 500 m squares. Each report adds risk: more serious = more, recent = more, confirmed by people = more. Old reports slowly count less."]</p>
+            <p class="small text-muted mb-0">@L[$"Based on {Model.IncidentsAnalysed} reports from the last 12 months."]</p>
+        </div>
+        <div class="col-lg-5">
+            <div class="card p-3 mb-3">
+                <h6 class="mb-2">@L["Rising problems (last 30 days)"]</h6>
+                @if (Model.Trends.Count == 0) { <p class="text-muted small mb-0">@L["Not enough data yet."]</p> }
+                <div>
+                    @foreach (var t in Model.Trends.Take(6))
+                    {
+                        <span class="trend @(t.ChangePercent > 0 ? "up" : t.ChangePercent < 0 ? "down" : "")">@L[t.Category] <b>@(t.ChangePercent > 0 ? "▲" : t.ChangePercent < 0 ? "▼" : "•") @Math.Abs(t.ChangePercent)%</b> <span class="text-muted small">(@t.Last30Days)</span></span>
+                    }
+                </div>
+            </div>
+            <div class="card"><div class="card-header">@L["Hot spots"]</div>
+                <div class="list-group list-group-flush">
+                    @if (Model.Spots.Count == 0) { <div class="empty">@L["Not enough data yet."]</div> }
+                    @foreach (var (s, k) in Model.Spots.Select((s, k) => (s, k)))
+                    {
+                        <button type="button" class="list-group-item list-group-item-action" data-spot="@k">
+                            <div class="d-flex justify-content-between align-items-center gap-2">
+                                <div><b>@(s.Place ?? $"{s.Latitude}, {s.Longitude}")</b>
+                                    <div class="small text-muted">@L[s.TopCategory] · @L[$"{s.Reports} reports"]
+                                        @if (s.RepeatEveryDays is not null) { <span>· @L[$"repeats every ~{s.RepeatEveryDays} days"]</span> }</div>
+                                    @if (s.NextExpected is not null) { <div class="small"><i class="bi bi-calendar-event text-danger"></i> @L["Next expected"]: <b>@Ui.Local(s.NextExpected.Value).Split(',')[0]</b></div> }
+                                </div>
+                                <div class="text-end"><span class="badge lvl-@s.Level">@L[s.Level]</span>
+                                    <div class="risk-bar mt-1"><span class="lvl-@s.Level" style="width:@s.Score%"></span></div><div class="small text-muted">@s.Score/100</div></div>
+                            </div>
+                        </button>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+    @section Scripts {
+    <script>
+    (function () {
+        const spots = @Json.Serialize(Model.Spots);
+        const color = { High: '#d62828', Medium: '#f4a100', Low: '#2a9d48' };
+        const map = L.map('risk-map').setView([25.30, 51.50], 11);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap contributors' }).addTo(map);
+        const marks = spots.map(s => {
+            L.circle([s.latitude, s.longitude], { radius: 250 + s.score * 4, color: color[s.level], fillColor: color[s.level], fillOpacity: .25, weight: 2 }).addTo(map);
+            return L.circleMarker([s.latitude, s.longitude], { radius: 7, color: '#fff', weight: 2, fillColor: color[s.level], fillOpacity: 1, className: s.level === 'High' ? 'risk-ring' : '' })
+                .bindPopup(`<b>${s.place ? s.place.replace(/</g, '&lt;') : ''}</b><br>${resq.t(s.topCategory)} · ${resq.t(s.level)} ${s.score}/100`).addTo(map);
+        });
+        if (spots.length) map.fitBounds(spots.map(s => [s.latitude, s.longitude]), { padding: [40, 40], maxZoom: 14 });
+        document.querySelectorAll('[data-spot]').forEach(b => b.addEventListener('click', () => {
+            const s = spots[b.dataset.spot]; map.setView([s.latitude, s.longitude], 15); marks[b.dataset.spot].openPopup();
+            document.getElementById('risk-map').scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }));
+    })();
+    </script>
+    }
+}

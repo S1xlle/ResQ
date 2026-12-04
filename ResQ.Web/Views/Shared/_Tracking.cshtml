@@ -1,0 +1,23 @@
+@model TrackVm
+<div class="card track-card mb-4" data-incident="@Model.IncidentId" data-url="@Model.DataUrl">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <span><i class="bi bi-truck"></i> @Model.Title</span>
+        <span class="live-dot" title="@L["Live"]"><span></span> @L["Live"]</span>
+    </div>
+    <div class="track-eta">
+        <div><div class="eta-num" data-eta>–</div><div class="eta-label">@L["minutes away"]</div></div>
+        <div class="text-end"><div class="fw-semibold" data-team>@L["Waiting for the team"]</div><div class="small text-muted" data-dist></div></div>
+    </div>
+    <div class="track-map"></div>
+    @if (Model.ShowTeamControls)
+    {
+        <div class="card-body border-top">
+            <div class="d-grid gap-2">
+                <button type="button" class="btn btn-danger btn-lg" data-share><i class="bi bi-broadcast"></i> @L["Share my location"]</button>
+                <a class="btn btn-outline-secondary" data-navigate target="_blank" rel="noopener"><i class="bi bi-sign-turn-right"></i> @L["Directions"]</a>
+                <button type="button" class="btn btn-link btn-sm text-muted" data-demo>@L["Demo: drive to the incident"]</button>
+            </div>
+            <div class="small text-muted mt-2" data-share-status>@L["Your location is shared only while this page is open."]</div>
+        </div>
+    }
+</div>

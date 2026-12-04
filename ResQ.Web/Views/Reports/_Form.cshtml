@@ -1,0 +1,59 @@
+@model ReportFormVm
+<div asp-validation-summary="ModelOnly" class="text-danger small mb-2"></div>
+<div id="wizard">
+    <div class="wiz-bar">
+        <button type="button" class="wiz-dot on" data-go="1">@L["1. What happened"]</button>
+        <button type="button" class="wiz-dot" data-go="2">@L["2. Where"]</button>
+        <button type="button" class="wiz-dot" data-go="3">3. @(Model.Id is null ? L["Photo and send"] : L["Save"])</button>
+    </div>
+
+    <section class="wiz-step on" data-step="1">
+        <div class="mb-3"><label asp-for="Title" class="form-label">@L["What happened?"]</label><input asp-for="Title" class="form-control" placeholder="@L["e.g. Large pothole"]" /><span asp-validation-for="Title" class="text-danger small"></span></div>
+        <div class="mb-3"><label asp-for="Description" class="form-label">@L["Details"]</label><textarea asp-for="Description" class="form-control" rows="3" placeholder="@L["Describe the problem"]"></textarea><span asp-validation-for="Description" class="text-danger small"></span></div>
+        <div class="d-flex justify-content-between align-items-center mb-2">
+            <span class="form-label mb-0">@L["Type of problem"]</span>
+            <button type="button" class="btn btn-sm btn-outline-danger" id="ai-suggest"><i class="bi bi-stars"></i> @L["AI suggest"]</button>
+        </div>
+        <div id="ai-result" class="small mb-2" aria-live="polite"></div>
+        <select asp-for="CategoryId" class="d-none" tabindex="-1" aria-hidden="true">
+            <option value="0">@L["Choose a category"]</option>
+            @foreach (var c in Model.Categories) { <option value="@c.Id" data-en="@c.Name">@L[c.Name]</option> }
+        </select>
+        <div class="cat-grid">
+            @foreach (var c in Model.Categories)
+            {
+                <button type="button" class="cat-pick" data-id="@c.Id" aria-pressed="false" style="background-image:url('@Ui.CategoryImage(c.Name)')"><span>@L[c.Name]</span></button>
+            }
+        </div>
+        <span asp-validation-for="CategoryId" class="text-danger small"></span>
+    </section>
+
+    <section class="wiz-step" data-step="2">
+        <label class="form-label" for="geo-q">@L["Search an address, or click the map"]</label>
+        <div class="input-group mb-2">
+            <input id="geo-q" class="form-control" placeholder="@L["e.g. Qatar University"]" />
+            <button type="button" class="btn btn-danger" id="geo-btn"><i class="bi bi-search"></i> @L["Search"]</button>
+        </div>
+        <div id="geo-results" class="list-group mb-2"></div>
+        <div id="pick-map" class="map-box"></div>
+        <input type="hidden" asp-for="Latitude" /><input type="hidden" asp-for="Longitude" />
+        <span asp-validation-for="Latitude" class="text-danger small"></span>
+        <div class="mt-2"><label asp-for="Address" class="form-label small mb-1">@L["Chosen place"]</label><input asp-for="Address" class="form-control form-control-sm bg-light" readonly placeholder="@L["Not chosen yet"]" /></div>
+        <div class="form-text" id="coords"></div>
+        @if (Model.Id is null) { <div id="nearby" aria-live="polite"></div> }
+    </section>
+
+    <section class="wiz-step" data-step="3">
+        @if (Model.Id is null)
+        {
+            <div class="photo-drop">
+                <i class="bi bi-camera fs-1 text-danger"></i>
+                <p class="mb-2"><label asp-for="Photo" class="form-label mb-0">@L["Add a photo (optional)"]</label><br /><span class="text-muted small">@L["jpg, png or webp, up to 5 MB"]</span></p>
+                <input asp-for="Photo" type="file" class="form-control mx-auto" style="max-width:360px" accept=".jpg,.jpeg,.png,.webp" />
+                <img id="photo-preview" class="d-none" alt="Preview of your photo" />
+            </div>
+        }
+        else { <p class="page-sub">@L["Check your changes, then save. Photos are added on the report page."]</p> }
+    </section>
+    <div id="wiz-error" class="text-danger small mt-2" aria-live="polite"></div>
+</div>

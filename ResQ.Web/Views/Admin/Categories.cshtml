@@ -1,0 +1,42 @@
+@model List<CategoryResponse>
+@{ ViewData["Title"] = "Categories"; }
+<partial name="_PageHead" model='new PageHeadVm("Categories", "Types of problems people can report.", "bi-tags")' />
+<div class="row g-4">
+    <div class="col-lg-8">
+        <div class="card"><div class="table-responsive"><table class="table mb-0">
+            <thead><tr><th>@L["Name"]</th><th>@L["Description"]</th><th>@L["Status"]</th><th style="width:330px">@L["Edit"]</th></tr></thead>
+            <tbody>
+            @foreach (var c in Model)
+            {
+                <tr>
+                    <td class="fw-semibold">@L[c.Name]</td>
+                    <td class="small">@L[c.Description]</td>
+                    <td>@if (c.IsActive) { <span class="badge bg-success">@L["Active"]</span> } else { <span class="badge bg-secondary">@L["Hidden"]</span> }</td>
+                    <td>
+                        <form asp-action="SaveCategory" method="post" class="d-flex gap-1">
+                            <input type="hidden" name="id" value="@c.Id" />
+                            <input name="name" value="@c.Name" class="form-control form-control-sm" required maxlength="100" />
+                            <input type="hidden" name="description" value="@c.Description" />
+                            <select name="isActive" class="form-select form-select-sm" style="width:auto">
+                                <option value="true" selected="@c.IsActive">@L["Active"]</option>
+                                <option value="false" selected="@(!c.IsActive)">@L["Hidden"]</option>
+                            </select>
+                            <button class="btn btn-sm btn-outline-secondary" type="submit">@L["Save"]</button>
+                        </form>
+                    </td>
+                </tr>
+            }
+            </tbody>
+        </table></div></div>
+    </div>
+    <div class="col-lg-4">
+        <div class="card p-3">
+            <h6>@L["Add a category"]</h6>
+            <form asp-action="SaveCategory" method="post">
+                <input name="name" class="form-control mb-2" placeholder="@L["Name"]" required maxlength="100" />
+                <input name="description" class="form-control mb-2" placeholder="@L["Description"]" maxlength="300" />
+                <button class="btn btn-danger w-100" type="submit">@L["Add"]</button>
+            </form>
+        </div>
+    </div>
+</div>

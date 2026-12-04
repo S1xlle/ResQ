@@ -1,0 +1,8 @@
+<Solution>
+  <Project Path="ResQ.API/ResQ.API.csproj" />
+  <Project Path="ResQ.Application/ResQ.Application.csproj" />
+  <Project Path="ResQ.Domain/ResQ.Domain.csproj" />
+  <Project Path="ResQ.Infrastructure/ResQ.Infrastructure.csproj" />
+  <Project Path="ResQ.Tests/ResQ.Tests.csproj" />
+  <Project Path="ResQ.Web/ResQ.Web.csproj" />
+</Solution>

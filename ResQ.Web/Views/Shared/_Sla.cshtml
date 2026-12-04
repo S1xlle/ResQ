@@ -1,0 +1,26 @@
+@model SlaVm
+@{
+    var finished = Model.Status is "Resolved" or "Closed" or "Rejected" or "Cancelled";
+}
+@if (Model.DueAt is not { } due)
+{
+    <span class="sla sla-none"><i class="bi bi-stopwatch"></i> @L["Response time set after review"]</span>
+}
+else if (Model.RespondedAt is { } done)
+{
+    var late = done > due;
+    <span class="sla @(late ? "sla-late" : "sla-ok")"><i class="bi @(late ? "bi-exclamation-triangle" : "bi-check2-circle")"></i>
+        @(late ? (Lang.IsArabic ? $"بدأ متأخراً {(int)Math.Ceiling((done - due).TotalMinutes)} د" : $"Started {(int)Math.Ceiling((done - due).TotalMinutes)} min late") : L["Started on time"])</span>
+}
+else if (finished)
+{
+    <span class="sla sla-none"><i class="bi bi-stopwatch"></i> @L["No response needed"]</span>
+}
+else
+{
+    <span class="sla" data-due="@due.ToString("o")Z"><i class="bi bi-stopwatch"></i> <span class="sla-text">…</span></span>
+}
+@if (Model.EscalationLevel > 0 && Model.RespondedAt is null && !finished)
+{
+    <span class="sla sla-late ms-1" title="@L["Admins and the team were alerted automatically"]"><i class="bi bi-megaphone"></i> @(Model.EscalationLevel == 2 ? L["Escalated twice"] : L["Escalated"])</span>
+}

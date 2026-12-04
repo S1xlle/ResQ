@@ -33,3 +33,17 @@
 
 **Next (Day 3):**
 - Create the ASP.NET Core solution, configure the project layers, and connect SQL Server with EF Core.
+
+---
+
+## Days 3-7 - Core API (finished 28 Nov 2026)
+- Solution, database, Identity + JWT, incidents, categories, images, validation, search, error handling, Postman tests.
+
+## Days 8-16 - AI, maps, workflow, notifications, website (29-30 Nov 2026)
+- Dashboard, teams, audit logs, Gemini AI with fallback, assignments, map, SignalR, email service, duplicates, website for 3 roles.
+
+## Days 17-20 - Charts, testing, documentation (1-2 Dec 2026)
+- Charts and CSV export, 46 xUnit tests, 57 Postman requests, 26 browser checks, report, diagrams and slides.
+
+**Challenges:** the AI service was often busy (solved with a backup model and keyword fallback).
+**Not verified yet:** real email delivery (needs the Brevo key).

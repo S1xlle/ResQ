@@ -1,0 +1,75 @@
+@model AdminTeamsVm
+@{ ViewData["Title"] = "Teams"; }
+<partial name="_PageHead" model='new PageHeadVm("Response teams", "Teams, stations and members.", "bi-people")' />
+<div class="row g-4">
+    <div class="col-lg-8">
+        @if (Model.Teams.Count == 0) { <div class="card p-4 text-muted">@L["No teams yet. Create the first one."]</div> }
+        @foreach (var t in Model.Teams)
+        {
+            <div class="card mb-3">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <span>@t.TeamName <span class="text-muted small">· @L[t.Department]</span></span>
+                    <form asp-action="TeamAvailability" asp-route-id="@t.Id" method="post">
+                        <input type="hidden" name="isAvailable" value="@((!t.IsAvailable).ToString().ToLower())" />
+                        <button class="btn btn-sm @(t.IsAvailable ? "btn-success" : "btn-secondary")" type="submit" title="@L["Click to change"]">
+                            @(t.IsAvailable ? L["Available"] : L["Busy"])
+                        </button>
+                    </form>
+                </div>
+                <div class="card-body">
+                    @if (!string.IsNullOrEmpty(t.Description)) { <p class="small text-muted">@t.Description</p> }
+                    <p class="small mb-2"><i class="bi bi-geo-alt"></i> @L["Station:"] <b>@L[Ui.StationName(t.BaseLatitude, t.BaseLongitude) ?? "not set"]</b> @if (t.LocationUpdatedAt is { } at) { <span class="text-muted">· live GPS @Ui.Local(at)</span> }</p>
+                    <div class="mb-2"><b class="small">@L["Members"]</b></div>
+                    @if (t.Members.Count == 0) { <p class="small text-muted">@L["No members."]</p> }
+                    <ul class="list-group mb-3">
+                        @foreach (var m in t.Members)
+                        {
+                            <li class="list-group-item d-flex justify-content-between align-items-center small">
+                                <span>@m.FullName <span class="text-muted">@m.Email</span></span>
+                                <form asp-action="RemoveMember" asp-route-id="@t.Id" method="post">
+                                    <input type="hidden" name="userId" value="@m.UserId" />
+                                    <button class="btn btn-sm btn-outline-danger" type="submit">@L["Remove"]</button>
+                                </form>
+                            </li>
+                        }
+                    </ul>
+                    <form asp-action="AddMember" asp-route-id="@t.Id" method="post" class="d-flex gap-2 mb-3">
+                        <select name="userId" class="form-select form-select-sm" required>
+                            <option value="">@L["Add a member (ResponseTeam users)"]</option>
+                            @foreach (var u in Model.TeamUsers.Where(u => t.Members.All(m => m.UserId != u.Id))) { <option value="@u.Id">@u.FullName (@u.Email)</option> }
+                        </select>
+                        <button class="btn btn-sm btn-outline-secondary" type="submit">@L["Add"]</button>
+                    </form>
+                    <details>
+                        <summary class="small">@L["Edit team"]</summary>
+                        <form asp-action="SaveTeam" method="post" class="row g-2 mt-1">
+                            <input type="hidden" name="id" value="@t.Id" />
+                            <div class="col-md-4"><input name="teamName" value="@t.TeamName" class="form-control form-control-sm" required minlength="3" maxlength="100" /></div>
+                            <div class="col-md-3"><input name="department" value="@L[t.Department]" class="form-control form-control-sm" required maxlength="100" /></div>
+                            <div class="col-md-3"><input name="description" value="@t.Description" class="form-control form-control-sm" maxlength="300" /></div>
+                            @{ var cur = Ui.StationName(t.BaseLatitude, t.BaseLongitude); }
+                            <div class="col-md-12"><select name="station" class="form-select form-select-sm"><option value="">@L["Station: none"]</option>@foreach (var st in Ui.Stations) { <option value="@st.Name" selected="@(cur == st.Name)">@L[st.Name]</option> }</select></div>
+                            <div class="col-md-2"><button class="btn btn-sm btn-outline-secondary w-100" type="submit">@L["Save"]</button></div>
+                        </form>
+                    </details>
+                </div>
+            </div>
+        }
+    </div>
+    <div class="col-lg-4">
+        <div class="card p-3">
+            <h6>@L["Create a team"]</h6>
+            <form asp-action="SaveTeam" method="post">
+                <input name="teamName" class="form-control mb-2" placeholder="@L["Team name"]" required minlength="3" maxlength="100" />
+                <select name="department" class="form-select mb-2" required>
+                    <option value="">@L["Department"]</option>
+                    @foreach (var d in new[] { "Civil Defense", "Drainage and Water", "Roads and Transport", "Electricity", "Public Works", "Environment", "Police", "Municipality" }) { <option value="@d">@L[d]</option> }
+                </select>
+                <input name="description" class="form-control mb-2" placeholder="@L["Description"]" maxlength="300" />
+                @{ string? cur = null; }
+                <select name="station" class="form-select mb-2"><option value="">@L["Station (for the nearest team)"]</option>@foreach (var st in Ui.Stations) { <option value="@st.Name" selected="@(cur == st.Name)">@L[st.Name]</option> }</select>
+                <button class="btn btn-danger w-100" type="submit">@L["Create"]</button>
+            </form>
+        </div>
+    </div>
+</div>

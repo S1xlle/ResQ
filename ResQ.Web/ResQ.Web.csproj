@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+  <!-- The website reuses the DTOs (request/response shapes) of the Application layer. -->
+  <ItemGroup>
+    <ProjectReference Include="..\ResQ.Application\ResQ.Application.csproj" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,4 @@
+@ResQ.API_HostAddress = https://localhost:7135
+
+GET {{ResQ.API_HostAddress}}/api/categories
+Accept: application/json

@@ -1,0 +1,155 @@
+@model AdminReviewVm
+@{ var i = Model.Incident; ViewData["Title"] = "Review " + i.ReferenceNumber; var ai = Model.Analyses.FirstOrDefault(); }
+@section Head { <partial name="_Leaflet" /> }
+<div class="dh d-flex justify-content-between align-items-start flex-wrap gap-2 mb-4">
+    <div>
+        <a asp-action="Incidents" class="small text-decoration-none"><i class="bi bi-arrow-left"></i> @L["Incidents"]</a>
+        <h3 class="mb-0">@i.Title</h3>
+        <div class="text-muted">@i.ReferenceNumber · @L["reported by"] @i.ReportedBy · @Ui.Local(i.CreatedAt)</div>
+        @if (i.ConfirmCount > 0) { <div class="mt-1"><span class="confirm-pill"><i class="bi bi-people-fill"></i> @L[$"{i.ConfirmCount} people confirmed this problem"]</span></div> }
+    </div>
+    <div class="text-end">
+        <span class="badge fs-6 @Ui.StatusClass(i.StatusName)">@L[i.StatusName]</span>
+        <span class="badge fs-6 @Ui.PriorityClass(i.PriorityName)">@L[i.PriorityName ?? "No priority"]</span>
+        <div class="mt-2"><partial name="_Sla" model="new SlaVm(i.DueAt, i.RespondedAt, i.StatusName, i.EscalationLevel)" /></div>
+    </div>
+</div>
+<div class="card p-3 mb-4"><partial name="_Progress" model="i.StatusName" /></div>
+<div class="row g-4">
+    <div class="col-lg-7">
+        <div class="card mb-4"><div class="card-body">
+            <div class="small text-muted mb-1">@L[i.CategoryName]</div>
+            <p>@i.Description</p>
+            <div class="small text-muted"><i class="bi bi-geo-alt"></i> @(i.Address ?? "") (@i.Latitude, @i.Longitude)</div>
+        </div></div>
+
+        @if (i.StatusName is "Assigned" or "InProgress")
+        {
+            <partial name="_Tracking" model="@(new TrackVm(i.Id, Url.Action("Tracking", new { id = i.Id })!, "Team on the way"))" />
+        }
+        <div class="card mb-4"><div class="card-header">@L["Photos"]</div><div class="card-body"><partial name="_Photos" model="new PhotosVm(Model.Images, Model.ApiBase)" /></div></div>
+
+        <div class="card mb-4">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span><i class="bi bi-stars text-danger"></i> @L["AI analysis"]</span>
+                <form asp-action="Analyze" asp-route-id="@i.Id" method="post"><button class="btn btn-sm btn-outline-danger" type="submit">@L["Run again"]</button></form>
+            </div>
+            <div class="card-body">
+                @if (ai is null)
+                {
+                    <p class="text-muted small mb-0">@L["No analysis yet (it runs automatically a few seconds after submission)."]</p>
+                }
+                else
+                {
+                    <div class="row small">
+                        <div class="col-sm-6 mb-2"><div class="text-muted">@L["Suggested category"]</div><b>@L[ai.SuggestedCategory]</b> @if (ai.ConfidenceScore is not null) { <span class="text-muted">(@((int)(ai.ConfidenceScore * 100))% @L["confidence"])</span> }</div>
+                        <div class="col-sm-6 mb-2"><div class="text-muted">@L["Suggested priority"]</div><b>@L[ai.SuggestedPriority ?? "–"]</b></div>
+                        <div class="col-sm-6 mb-2"><div class="text-muted">@L["Department"]</div><b>@L[ai.DepartmentRecommendation ?? "–"]</b></div>
+                        <div class="col-12 mb-2"><div class="text-muted">@L["Summary"]</div>@(ai.Summary ?? "–")</div>
+                    </div>
+                    <div class="alert alert-light border small mb-0"><i class="bi bi-info-circle"></i> @L["AI results are suggestions only. Confidence is an estimate, not a guarantee – you decide."]</div>
+                }
+            </div>
+        </div>
+
+        <div class="card mb-4"><div class="card-header"><i class="bi bi-files"></i> @L["Possible duplicates"]</div>
+            <div class="card-body">
+                @if (Model.Duplicates.Count == 0) { <p class="text-muted small mb-0">@L["No similar report nearby in the last 48 hours."]</p> }
+                else
+                {
+                    <table class="table table-sm mb-0">
+                        <thead><tr><th>@L["Reference"]</th><th>@L["Title"]</th><th>@L["Distance"]</th><th>@L["Similarity"]</th><th>@L["Score"]</th><th></th></tr></thead>
+                        <tbody>
+                        @foreach (var d in Model.Duplicates)
+                        {
+                            <tr class="@(d.PossibleDuplicate ? "table-warning" : "")">
+                                <td>@d.ReferenceNumber</td><td>@d.Title</td><td>@d.DistanceMeters m</td>
+                                <td>@((int)(d.TextSimilarity * 100))%</td><td><b>@d.Score</b> @if (d.PossibleDuplicate) { <span class="badge bg-warning text-dark">@L["Possible duplicate"]</span> }</td>
+                                <td><a asp-action="Review" asp-route-id="@d.IncidentId" class="small">@L["Open"]</a></td>
+                            </tr>
+                        }
+                        </tbody>
+                    </table>
+                    <div class="form-text">@L["For manual review only – nothing is merged automatically."]</div>
+                }
+            </div>
+        </div>
+
+        <div id="detail-map" class="map-box" style="height:260px" data-lat="@i.Latitude" data-lng="@i.Longitude"></div>
+    </div>
+
+    <div class="col-lg-5">
+        <div class="card mb-4"><div class="card-header">@L["Decision"]</div><div class="card-body">
+            @if (i.StatusName is "New" or "UnderReview")
+            {
+                <form asp-action="Approve" asp-route-id="@i.Id" method="post" class="mb-2">
+                    <div class="input-group input-group-sm"><input name="note" class="form-control" placeholder="@L["Note (optional)"]" maxlength="500" /><button class="btn btn-success" type="submit"><i class="bi bi-check-lg"></i> @L["Approve"]</button></div>
+                </form>
+                <form asp-action="Reject" asp-route-id="@i.Id" method="post">
+                    <div class="input-group input-group-sm"><input name="reason" class="form-control" placeholder="@L["Reason (required)"]" required minlength="3" maxlength="500" /><button class="btn btn-outline-dark" type="submit"><i class="bi bi-x-lg"></i> @L["Reject"]</button></div>
+                </form>
+            }
+            else if (i.StatusName == "Approved")
+            {
+                <div class="d-flex justify-content-between align-items-center mb-2"><b><i class="bi bi-geo"></i> @L["Nearest teams"]</b><span class="small text-muted">@L["right department, then closest"]</span></div>
+                <div class="nearest">
+                    @foreach (var t in Model.Nearest)
+                    {
+                        var can = t.IsAvailable && t.Members > 0;
+                        <div class="near-row @(t.Recommended ? "best" : "") @(can ? "" : "off")">
+                            <div class="flex-grow-1">
+                                <div class="fw-semibold">@t.TeamName @if (t.Recommended) { <span class="badge bg-success ms-1">@L["Best match"]</span> }</div>
+                                <div class="small text-muted">@if (t.RightDepartment) { <span class="text-success fw-semibold"><i class="bi bi-check-circle"></i> @L[t.Department]</span> } else { @L[t.Department] } · @(t.DistanceKm is null ? L["no location"] : t.DistanceKm + " " + L["km"]) @(t.LiveLocation ? "· " + L["live GPS"] : t.DistanceKm is null ? "" : "· " + L["station"]) @(can ? "" : t.IsAvailable ? "· " + L["no members"] : "· " + L["busy"])</div>
+                            </div>
+                            <div class="text-end me-2"><div class="eta-small">@(t.EtaMinutes is null ? "–" : t.EtaMinutes + " " + L["min"])</div><div class="small text-muted">@L["to arrive"]</div></div>
+                            @if (can)
+                            {
+                                <form asp-action="Assign" asp-route-id="@i.Id" method="post"><input type="hidden" name="teamId" value="@t.TeamId" /><button class="btn btn-sm @(t.Recommended ? "btn-danger" : "btn-outline-secondary")" type="submit">@L["Assign"]</button></form>
+                            }
+                        </div>
+                    }
+                    @if (Model.Nearest.Count == 0) { <div class="form-text text-danger">@L["No teams yet."] <a asp-action="Teams">@L["Create a team"]</a></div> }
+                </div>
+                <div class="form-text">@L["Teams without a station or live GPS appear last."] <a asp-action="Teams">@L["Set stations"]</a></div>
+            }
+            else if (i.StatusName == "Resolved")
+            {
+                <form asp-action="Close" asp-route-id="@i.Id" method="post">
+                    <div class="input-group input-group-sm"><input name="note" class="form-control" placeholder="@L["Note (optional)"]" maxlength="500" /><button class="btn btn-success" type="submit"><i class="bi bi-lock"></i> @L["Close"]</button></div>
+                </form>
+            }
+            else
+            {
+                <p class="text-muted small mb-0">@L["No decision needed now (status:"] @L[i.StatusName]).</p>
+            }
+        </div></div>
+
+        <div class="card mb-4"><div class="card-header">@L["Override"]</div><div class="card-body">
+            <form asp-action="Priority" asp-route-id="@i.Id" method="post" class="mb-2">
+                <label class="form-label small">@L["Priority"]</label>
+                <div class="input-group input-group-sm">
+                    <select name="priorityId" class="form-select">
+                        @foreach (var p in Ui.Priorities) { <option value="@p.Id" selected="@(i.PriorityName == p.Name)">@L[p.Name]</option> }
+                    </select>
+                    <button class="btn btn-outline-secondary" type="submit">@L["Save"]</button>
+                </div>
+            </form>
+            <form asp-action="Category" asp-route-id="@i.Id" method="post">
+                <label class="form-label small">@L["Category"]</label>
+                <div class="input-group input-group-sm">
+                    <select name="categoryId" class="form-select">
+                        @foreach (var c in Model.Categories) { <option value="@c.Id" selected="@(i.CategoryId == c.Id)">@L[c.Name]</option> }
+                    </select>
+                    <button class="btn btn-outline-secondary" type="submit">@L["Save"]</button>
+                </div>
+            </form>
+        </div></div>
+
+        <div class="card mb-4"><div class="card-header">@L["Status timeline"]</div><div class="card-body"><partial name="_Timeline" model="Model.History" /></div></div>
+
+        <form asp-action="DeleteIncident" asp-route-id="@i.Id" method="post" onsubmit="return confirm('Delete this incident for good?');">
+            <button class="btn btn-sm btn-outline-danger" type="submit"><i class="bi bi-trash"></i> @L["Delete incident"]</button>
+        </form>
+    </div>
+</div>
+@section Scripts { <script src="~/js/detail-map.js" asp-append-version="true"></script><script src="~/js/tracking.js" asp-append-version="true"></script> }

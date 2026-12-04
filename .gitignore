@@ -424,3 +424,9 @@ FodyWeavers.xsd
 
 # Official VS Code C# Dev Kit Extension exclusion
 #*.lscache
+
+# Photos uploaded by users (never commit them)
+ResQ.API/wwwroot/uploads/
+
+*.slnLaunch.user
+*.user

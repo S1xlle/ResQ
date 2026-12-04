@@ -1,0 +1,23 @@
+@* Live city pulse: what is happening in the city right now (no names, rounded locations). *@
+<section class="pulse mb-5" id="pulse" aria-live="polite">
+    <div class="pulse-head">
+        <div>
+            <span class="live-badge"><span class="live-dot"></span> @L["LIVE"]</span>
+            <h4 class="mt-2 mb-1">@L["City pulse"]</h4>
+            <p class="page-sub">@L["What people are reporting around you, right now."]</p>
+        </div>
+        <span class="small text-muted" id="pulse-updated"></span>
+    </div>
+    <div class="pulse-stats">
+        <div class="pstat"><div class="pnum" data-k="reportedToday">0</div><div class="plabel">@L["reported today"]</div></div>
+        <div class="pstat"><div class="pnum" data-k="reportedThisWeek">0</div><div class="plabel">@L["this week"]</div></div>
+        <div class="pstat"><div class="pnum ok" data-k="solvedThisWeek">0</div><div class="plabel">@L["solved this week"]</div></div>
+        <div class="pstat"><div class="pnum" data-k="teamsOnDuty">0</div><div class="plabel">@L["teams on duty"]</div></div>
+        <div class="pstat"><div class="pnum" data-k="averageResponseMinutes">–</div><div class="plabel">@L["avg. response (min)"]</div></div>
+    </div>
+    <div class="pulse-body">
+        <div id="pulse-map" class="pulse-map"></div>
+        <ul class="pulse-feed" id="pulse-feed"><li class="text-muted small">@L["Loading…"]</li></ul>
+    </div>
+</section>
+<script src="~/js/pulse.js" asp-append-version="true" defer></script>

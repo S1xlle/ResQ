@@ -1,0 +1,16 @@
+@model ReportFormVm
+@{ ViewData["Title"] = "Edit report"; }
+@section Head { <partial name="_Leaflet" /> }
+<partial name="_PageHead" model='new PageHeadVm("Edit report", "You can change it while it is New.", "bi-pencil-square")' />
+<div class="card p-4 mx-auto" style="max-width:860px">
+    <form id="report-form" asp-action="Edit" asp-route-id="@Model.Id" method="post">
+        <input type="hidden" asp-for="Id" />
+        <partial name="_Form" model="Model" />
+        <div class="d-flex justify-content-between mt-4" id="wiz-nav">
+            <button type="button" class="btn btn-outline-secondary btn-lg" id="wiz-back">@L["Back"]</button>
+            <button type="button" class="btn btn-danger btn-lg" id="wiz-next">@L["Next"]</button>
+            <span id="wiz-submit"><button class="btn btn-danger btn-lg" type="submit">@L["Save"]</button></span>
+        </div>
+    </form>
+</div>
+@section Scripts { <partial name="_ValidationScriptsPartial" /><script src="~/js/report-form.js" asp-append-version="true"></script> }

@@ -1,0 +1,13 @@
+@model PageHeadVm
+@* Dark page header (same style as the dashboard). *@
+<section class="cc ph mb-4">
+    <div class="cc-head mb-0">
+        <div class="ph-left">
+            <span class="ph-ico"><i class="bi @Model.Icon"></i></span>
+            <div>
+                <h3 class="cc-title">@L[Model.Title]</h3>
+                @if (!string.IsNullOrEmpty(Model.Sub)) { <p class="cc-sub">@L[Model.Sub]</p> }
+            </div>
+        </div>
+    </div>
+</section>

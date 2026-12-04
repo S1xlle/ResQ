@@ -1,0 +1,24 @@
+@model List<AssignmentResponse>
+@{ ViewData["Title"] = "My assignments"; var open = Model.Count(a => a.Status != "Completed"); }
+<div class="banner" style="background-image:url('/images/login.jpg')"><div><h3>@L["My assignments"]</h3><p>@(open == 0 ? L["No open work right now."] : L[open + " open"])</p></div></div>
+@if (Model.Count == 0)
+{
+    <div class="card empty"><i class="bi bi-clipboard-check"></i><h5 class="mt-2">@L["No assignments yet"]</h5></div>
+}
+<div class="row g-4">
+    @foreach (var a in Model.OrderBy(x => x.Status == "Completed"))
+    {
+        <div class="col-md-6 col-lg-4">
+            <a class="card rep-card" asp-action="Assignment" asp-route-id="@a.Id">
+                <div class="rep-img" style="background-image:url('@Ui.CategoryImage(a.CategoryName)')"><span class="badge @(a.Status == "Completed" ? "bg-success" : "bg-warning text-dark")">@L[a.Status]</span></div>
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-start"><h5 class="mb-1">@a.IncidentTitle</h5><span class="badge @Ui.PriorityClass(a.Priority)">@L[a.Priority ?? "No priority"]</span></div>
+                    <div class="small text-muted">@a.ReferenceNumber · @a.TeamName</div>
+                    <div class="small mb-3"><i class="bi bi-geo-alt"></i> @(a.Address ?? $"{a.Latitude}, {a.Longitude}")</div>
+                    <span class="btn btn-sm @(a.Status == "Completed" ? "btn-outline-secondary" : "btn-danger")">@(a.Status == "Completed" ? L["View"] : L["Open"])</span>
+                </div>
+            </a>
+        </div>
+    }
+</div>
+@section Scripts { <script>document.addEventListener('resq:assignmentChanged', () => location.reload());</script> }

@@ -38,3 +38,10 @@ Project documents are in the `Docs` folder. Daily progress is in [Progress.md](P
 
 ## 🔐 Security
 API keys and secrets are stored in User Secrets / environment variables and are never committed to this repository.
+
+## Installation
+1. Install the .NET 10 SDK and SQL Server Express, and open `ResQ.slnx`.
+2. Right-click **ResQ.API** > **Manage User Secrets** and add `ConnectionStrings:ResQDb`, `Jwt:Key` (32+ characters), `Seed:AdminPassword`, `Seed:TeamPassword`, `Ai:ApiKey` (optional: `Email:ApiKey`, `Email:FromAddress`).
+3. Run `Update-Database` (project ResQ.Infrastructure) or `Database/ResQDB.sql`.
+4. Start **ResQ.API** and **ResQ.Web** (https). Swagger: `https://localhost:7135/swagger`, website: `https://localhost:7105`.
+5. Tests: `dotnet test`.

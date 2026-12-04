@@ -1,0 +1,123 @@
+@model AdminDashboardVm
+@{
+    ViewData["Title"] = "Dashboard";
+    var d = Model.Dashboard;
+    var max = Math.Max(1, Model.ByCategory.Select(x => x.Total).DefaultIfEmpty(0).Max());
+}
+@if (d is null)
+{
+    <div class="banner" style="background-image:url('/images/other.jpg')"><div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
+        <div><h3>@L["Command center"]</h3><p>@L["What is happening in the city now."]</p></div>
+        <a class="btn btn-light" asp-controller="Map" asp-action="Index"><i class="bi bi-map"></i> @L["Open the map"]</a>
+    </div></div>
+}
+@if (d is not null)
+{
+    // Command center: one dark "operations room" panel. Total is the big tile with a ring = % solved.
+    var solvedPct = d.TotalIncidents == 0 ? 0 : (int)Math.Round(d.Resolved * 100.0 / d.TotalIncidents);
+    var tiles = new (int Num, string Label, string Icon, string Link, string Kind)[]
+    {
+        (d.New, "New", "bi-inbox-fill", "/Admin/Incidents?statusIds=1", ""),
+        (d.UnderInvestigation, "Under investigation", "bi-search", "/Admin/Incidents?statusIds=2&statusIds=6", ""),
+        (d.Pending, "Pending", "bi-hourglass-split", "/Admin/Incidents?statusIds=3&statusIds=5", ""),
+        (d.TeamCount, "Response teams", "bi-people-fill", "/Admin/Teams", ""),
+        (d.HighPriority, "High priority", "bi-exclamation-triangle-fill", "/Admin/Incidents?priorityIds=3&priorityIds=4", "hot"),
+        (d.Overdue, "Late (response time passed)", "bi-alarm-fill", "/Admin/Incidents?overdue=true", d.Overdue > 0 ? "alarm" : "hot")
+    };
+    <section class="cc mb-4">
+        <div class="cc-head">
+            <div>
+                <span class="cc-live"><span></span> @L["LIVE"]</span>
+                <h3 class="cc-title">@L["Command center"]</h3>
+                <p class="cc-sub">@L["What is happening in the city now."] <span class="cc-clock" id="cc-clock"></span></p>
+            </div>
+            <a class="cc-map" asp-controller="Map" asp-action="Index"><i class="bi bi-map-fill"></i> @L["Open the map"]</a>
+        </div>
+        <div class="cc-grid">
+            <a class="cc-tile cc-main" href="/Admin/Incidents">
+                <span class="cc-label"><i class="bi bi-stack"></i> @L["Total incidents"]</span>
+                <span class="cc-main-row">
+                    <span class="cc-ring" style="--p:@solvedPct"><span><b>@solvedPct%</b><small>@L["solved"]</small></span></span>
+                    <span>
+                        <b class="cc-big" data-count="@d.TotalIncidents">@d.TotalIncidents</b>
+                        <span class="cc-ok"><i class="bi bi-check2-circle"></i> <span data-count="@d.Resolved">@d.Resolved</span> @L["Resolved"]</span>
+                    </span>
+                </span>
+            </a>
+            @foreach (var t in tiles)
+            {
+                <a class="cc-tile @t.Kind" href="@t.Link" title="@L[t.Label]">
+                    <span class="cc-label"><i class="bi @t.Icon"></i> @L[t.Label]</span>
+                    <b class="cc-num" data-count="@t.Num">@t.Num</b>
+                </a>
+            }
+        </div>
+    </section>
+    <div class="row g-4">
+        <div class="col-lg-7">
+            <div class="card mb-4"><div class="card-header d-flex justify-content-between"><span>@L["Recent incidents"]</span><a asp-action="Incidents" class="small">@L["View all"]</a></div>
+                @if (d.RecentIncidents.Count == 0) { <div class="empty">@L["No incidents yet."]</div> }
+                <ol class="tl">
+                    @foreach (var i in d.RecentIncidents)
+                    {
+                        var (icon, color) = Ui.CategoryIcon(i.CategoryId);
+                        <li>
+                            <a class="tl-item" asp-action="Review" asp-route-id="@i.Id">
+                                <span class="tl-dot" style="--c:@color"><i class="bi @icon"></i></span>
+                                <span class="tl-body">
+                                    <span class="tl-top"><b>@i.Title</b><span class="tl-ago" title="@Ui.Local(i.CreatedAt)">@Ui.Ago(i.CreatedAt)</span></span>
+                                    <span class="tl-sub">@L[i.CategoryName]@(string.IsNullOrWhiteSpace(i.Address) ? "" : " · " + i.Address.Split(',')[0]) · @i.ReferenceNumber</span>
+                                    <span class="tl-tags">
+                                        @if (i.PriorityName is not null) { <span class="badge @Ui.PriorityClass(i.PriorityName)">@L[i.PriorityName]</span> }
+                                        <span class="badge @Ui.StatusClass(i.StatusName)">@L[i.StatusName]</span>
+                                    </span>
+                                </span>
+                            </a>
+                        </li>
+                    }
+                </ol>
+            </div>
+            @{
+                // Donut: each type gets a slice of a circle (CSS conic-gradient), same colours as the timeline.
+                var types = Model.ByCategory.Where(c => c.Total > 0).OrderByDescending(c => c.Total).ToList();
+                var sum = Math.Max(1, types.Sum(c => c.Total));
+                var at = 0.0; var slices = new List<string>();
+                foreach (var c in types) { var to = at + c.Total * 100.0 / sum; slices.Add(FormattableString.Invariant($"{Ui.CategoryIcon(c.CategoryName).Color} {at:0.##}% {to:0.##}%")); at = to; }
+                var ring = slices.Count == 0 ? "#EADBC6 0 100%" : string.Join(", ", slices);
+            }
+            <div class="card"><div class="card-header">@L["Incidents by type"]</div><div class="card-body donut-wrap">
+                <div class="donut" style="--ring:conic-gradient(@ring)"><div class="donut-hole"><b>@types.Sum(c => c.Total)</b><span>@L["incidents"]</span></div></div>
+                <ul class="donut-legend">
+                    @foreach (var c in types)
+                    {
+                        var (icon, color) = Ui.CategoryIcon(c.CategoryName);
+                        <li><span class="lg-ico" style="--c:@color"><i class="bi @icon"></i></span><span class="lg-name">@L[c.CategoryName]</span><b>@c.Total</b><span class="lg-pct">@(Math.Round(c.Total * 100.0 / sum))%</span></li>
+                    }
+                </ul>
+            </div></div>
+        </div>
+        <div class="col-lg-5">
+            <div class="card"><div class="card-header d-flex justify-content-between"><span>@L["Recent activity"]</span><a asp-action="Audit" class="small">@L["View all"]</a></div>
+                @if (Model.RecentActivity.Count == 0) { <div class="empty">@L["No activity yet."]</div> }
+                <ul class="feed">
+                @foreach (var a in Model.RecentActivity)
+                {
+                    var (icon, color) = Ui.ActionIcon(a.Action);
+                    var who = a.UserName ?? L["System"];
+                    <li>
+                        <span class="feed-av" style="--c:@color">@Ui.Initials(a.UserName)<span class="feed-ico"><i class="bi @icon"></i></span></span>
+                        <span class="feed-body"><b>@who</b><span>@L[a.Action]</span></span>
+                        <span class="feed-ago" title="@Ui.Local(a.CreatedAt)">@Ui.Ago(a.CreatedAt)</span>
+                    </li>
+                }
+                </ul>
+            </div>
+        </div>
+    </div>
+}
+@section Scripts {
+<script>
+    // Refresh the numbers when something changes (new incident, status change).
+    (() => { let timer; document.addEventListener('resq:incidentChanged', () => { clearTimeout(timer); timer = setTimeout(() => location.reload(), 1500); }); })();
+</script>
+}

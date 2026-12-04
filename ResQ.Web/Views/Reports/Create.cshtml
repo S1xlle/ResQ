@@ -1,0 +1,15 @@
+@model ReportFormVm
+@{ ViewData["Title"] = "Report an incident"; }
+@section Head { <partial name="_Leaflet" /> }
+<partial name="_PageHead" model='new PageHeadVm("Report an incident", "Three short steps. Help comes faster.", "bi-megaphone")' />
+<div class="card p-4 mx-auto" style="max-width:860px">
+    <form id="report-form" asp-action="Create" method="post" enctype="multipart/form-data">
+        <partial name="_Form" model="Model" />
+        <div class="d-flex justify-content-between mt-4" id="wiz-nav">
+            <button type="button" class="btn btn-outline-secondary btn-lg" id="wiz-back">@L["Back"]</button>
+            <button type="button" class="btn btn-danger btn-lg" id="wiz-next">@L["Next"]</button>
+            <span id="wiz-submit"><button class="btn btn-danger btn-lg" type="submit"><i class="bi bi-send"></i> @L["Send report"]</button></span>
+        </div>
+    </form>
+</div>
+@section Scripts { <partial name="_ValidationScriptsPartial" /><script src="~/js/report-form.js" asp-append-version="true"></script> }

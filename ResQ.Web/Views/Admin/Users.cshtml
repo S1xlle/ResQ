@@ -1,0 +1,27 @@
+@model List<UserResponse>
+@{ ViewData["Title"] = "Users"; }
+<partial name="_PageHead" model='new PageHeadVm("Users", "Everyone who uses ResQ.", "bi-person-badge")' />
+<div class="card"><div class="table-responsive"><table class="table mb-0">
+    <thead><tr><th>@L["Name"]</th><th>@L["Email"]</th><th>@L["Role"]</th><th>@L["Status"]</th><th>@L["Joined"]</th><th></th></tr></thead>
+    <tbody>
+    @foreach (var u in Model)
+    {
+        <tr>
+            <td class="fw-semibold">@u.FullName</td>
+            <td class="small">@u.Email</td>
+            <td>@string.Join(", ", u.Roles.Select(x => L[x]))</td>
+            <td>@if (u.IsActive) { <span class="badge bg-success">@L["Active"]</span> } else { <span class="badge bg-secondary">@L["Deactivated"]</span> }</td>
+            <td class="small text-muted">@Ui.Local(u.CreatedAt)</td>
+            <td>
+                @if (!u.Roles.Contains("Admin"))
+                {
+                    <form asp-action="UserStatus" asp-route-id="@u.Id" method="post">
+                        <input type="hidden" name="isActive" value="@((!u.IsActive).ToString().ToLower())" />
+                        <button class="btn btn-sm @(u.IsActive ? "btn-outline-danger" : "btn-outline-success")" type="submit">@(u.IsActive ? L["Deactivate"] : L["Activate"])</button>
+                    </form>
+                }
+            </td>
+        </tr>
+    }
+    </tbody>
+</table></div></div>

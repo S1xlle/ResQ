@@ -1,0 +1,27 @@
+@{ ViewData["Title"] = "Welcome"; }
+@section Head { <partial name="_Leaflet" /> }
+<section class="hero mb-4">
+    <div class="hero-text">
+        <h1>@L["See it. Report it."] <em>@L["ResQ"]</em> @L["it."]</h1>
+        <p class="my-4">@L["Report road damage, fires, floods and other problems in your community. We send the right team, and you follow every step."]</p>
+        <div class="d-flex flex-wrap gap-2">
+            <a class="btn btn-danger btn-lg" asp-controller="Account" asp-action="Register">@L["Create an account"]</a>
+            <a class="btn btn-outline-light btn-lg" asp-controller="Account" asp-action="Login">@L["Log in"]</a>
+        </div>
+    </div>
+    <div class="hero-img" style="background-image:url('/images/hero.jpg')" role="img" aria-label="@L["City skyline at sunset"]"></div>
+</section>
+<partial name="_Pulse" />
+<div class="row g-3 mb-5">
+    <div class="col-md-4"><a class="step-card" asp-controller="Reports" asp-action="Create"><i class="bi bi-pencil-square"></i><h5 class="mt-2">@L["Tell us what happened"]</h5><p class="page-sub">@L["Write a few words and choose the type. AI can suggest it for you."]</p></a></div>
+    <div class="col-md-4"><a class="step-card" asp-controller="Reports" asp-action="Create"><i class="bi bi-geo-alt"></i><h5 class="mt-2">@L["Show us where"]</h5><p class="page-sub">@L["Click the map or search an address, and add a photo."]</p></a></div>
+    <div class="col-md-4"><a class="step-card" asp-controller="Reports" asp-action="Create"><i class="bi bi-bell"></i><h5 class="mt-2">@L["Follow it to the end"]</h5><p class="page-sub">@L["Get a reference number and live updates until it is closed."]</p></a></div>
+</div>
+<h4 class="mb-1">@L["What you can report"]</h4>
+<p class="page-sub mb-3">@L["Choose a type to start a report."]</p>
+<div class="cat-strip">
+    @foreach (var c in new[] { "Road Damage", "Electrical Hazards", "Fire or Smoke", "Flooding", "Infrastructure Damage", "Environmental Issues", "Public Safety Concerns", "Other" })
+    {
+        <a class="cat-tile" asp-controller="Reports" asp-action="Create" asp-route-category="@c" style="background-image:url('@Ui.CategoryImage(c)')"><span>@L[c]</span></a>
+    }
+</div>
